@@ -537,7 +537,7 @@ button:disabled {
 /* Both members of every duo share this background */
 
 .team-member.duo-member {
-  background: #F7F3EA;
+  background: #FFFDF9;
 }
 
 .team-member.duo-member:first-child {
