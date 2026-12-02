@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#FFFBF4">
+  <meta name="theme-color" content="#FFFDF9">
   <title>TeamShuffle | Team Randomizer</title>
   <link rel="stylesheet" href="style.css">
 </head>
@@ -61,7 +61,11 @@
         </button>
       </div>
 
-      <div class="message" id="importMsg" aria-live="polite"></div>
+      <div
+        class="message"
+        id="importMsg"
+        aria-live="polite"
+      ></div>
 
       <!-- Manual participant entry -->
       <form class="add-form" id="addForm">
@@ -102,7 +106,11 @@
         <div class="section-heading">
           <h3 style="margin:0;">Participant list</h3>
 
-          <button class="btn btn-danger" type="button" id="clear">
+          <button
+            class="btn btn-danger"
+            type="button"
+            id="clear"
+          >
             Clear all
           </button>
         </div>
@@ -134,7 +142,9 @@
         </div>
 
         <div class="field">
-          <label for="value" id="valueLabel">Number of teams</label>
+          <label for="value" id="valueLabel">
+            Number of teams
+          </label>
           <input
             type="number"
             id="value"
@@ -144,7 +154,9 @@
         </div>
 
         <div class="field">
-          <label for="max">Maximum team size (optional)</label>
+          <label for="max">
+            Maximum team size (optional)
+          </label>
           <input
             type="number"
             id="max"
@@ -155,7 +167,8 @@
       </div>
 
       <p class="helper-text" id="explain">
-        Participants will be distributed across 2 teams, as evenly as possible.
+        Participants will be distributed across 2 teams,
+        as evenly as possible.
       </p>
 
       <label class="toggle-row">
@@ -164,12 +177,20 @@
       </label>
 
       <div class="generate-area">
-        <button class="btn btn-primary" type="button" id="generate">
+        <button
+          class="btn btn-primary"
+          type="button"
+          id="generate"
+        >
           Randomize teams
         </button>
       </div>
 
-      <div class="message" id="generateMsg" aria-live="polite"></div>
+      <div
+        class="message"
+        id="generateMsg"
+        aria-live="polite"
+      ></div>
     </section>
 
     <!-- Generated teams -->
@@ -182,11 +203,19 @@
         </div>
 
         <div class="results-actions">
-          <button class="btn" type="button" id="copy">
+          <button
+            class="btn"
+            type="button"
+            id="copy"
+          >
             Copy
           </button>
 
-          <button class="btn btn-primary" type="button" id="export">
+          <button
+            class="btn btn-primary"
+            type="button"
+            id="export"
+          >
             Export Excel
           </button>
         </div>
@@ -195,16 +224,25 @@
       <div class="team-grid" id="teamGrid"></div>
 
       <div class="results-footer">
-        <button class="btn" type="button" id="again">
+        <button
+          class="btn"
+          type="button"
+          id="again"
+        >
           ↻ Randomize again
         </button>
 
-        <button class="btn btn-danger" type="button" id="reset">
+        <button
+          class="btn btn-danger"
+          type="button"
+          id="reset"
+        >
           Reset results
         </button>
       </div>
     </section>
 
+    <!-- Footer -->
     <footer>
       Participant data stays in this browser session.
     </footer>
