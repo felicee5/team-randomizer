@@ -1,4 +1,9 @@
-const KEY = 'teamshuffle_session_v1';
+/* =========================================
+   TEAMSHUFFLE
+   Participant management and randomization
+========================================= */
+
+const STORAGE_KEY = 'teamshuffle_session_v2';
 
 let units = [];
 let teams = [];
@@ -13,13 +18,16 @@ const el = {
   drop: $('drop'),
   count: $('count'),
   list: $('list'),
+
   name: $('name'),
   kind: $('kind'),
   mate: $('mate'),
   mateWrap: $('mateWrap'),
   form: $('addForm'),
+
   importMsg: $('importMsg'),
   fileStatus: $('fileStatus'),
+
   mode: $('mode'),
   value: $('value'),
   valueLabel: $('valueLabel'),
@@ -27,28 +35,41 @@ const el = {
   keep: $('keep'),
   max: $('max'),
   generateMsg: $('generateMsg'),
+
   results: $('results'),
   summary: $('summary'),
   grid: $('teamGrid')
 };
 
-const clean = s => String(s ?? '').trim().replace(/\s+/g, ' ');
-const key = s => clean(s).toLocaleLowerCase();
-const count = () => units.reduce((n, u) => n + u.members.length, 0);
-
-const esc = s => String(s).replace(/[&<>"']/g, c => ({
-  '&': '&amp;',
-  '<': '&lt;',
-  '>': '&gt;',
-  '"': '&quot;',
-  "'": '&#39;'
-}[c]));
-
-function save() {
-  try {
-    sessionStorage.setItem(KEY, JSON.stringify({ units, fileName }));
-  } catch (e) {}
+function makeId() {
+  return 'p-' + Date.now() + '-' + Math.random().toString(36).slice(2);
 }
+
+function clean(value) {
+  return String(value ?? '').trim().replace(/\s+/g, ' ');
+}
+
+function key(value) {
+  return clean(value).toLocaleLowerCase();
+}
+
+function count() {
+  return units.reduce((total, unit) => total + unit.members.length, 0);
+}
+
+function esc(value) {
+  return String(value).replace(/[&<>"']/g, char => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;'
+  }[char]));
+}
+
+/* =========================================
+   MESSAGES AND STORAGE
+========================================= */
 
 function msg(node, text, type = 'info') {
   node.textContent = text;
@@ -60,44 +81,55 @@ function hide(node) {
   node.className = 'message';
 }
 
+function save() {
+  try {
+    sessionStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({ units, fileName })
+    );
+  } catch (error) {
+    console.warn('Could not save session data:', error);
+  }
+}
+
 function clearResults() {
   teams = [];
   el.results.hidden = true;
+  el.grid.innerHTML = '';
 }
 
-/* Render participant list */
+/* =========================================
+   PARTICIPANT LIST
+========================================= */
 
 function render() {
-  el.count.textContent =
-    count() + (count() === 1 ? ' person' : ' people');
+  const total = count();
 
-  const button = $('pairSelected');
+  el.count.textContent =
+    total + (total === 1 ? ' person' : ' people');
+
+  const validIds = new Set(units.map(unit => unit.id));
+
+  selectedForPair = new Set(
+    [...selectedForPair].filter(id => validIds.has(id))
+  );
 
   if (!units.length) {
     el.list.className = 'participant-list empty';
+
     el.list.innerHTML = `
       <span class="empty-icon">☷</span>
       <b>No participants yet</b>
       <small>Upload a file or add participants above.</small>
     `;
 
-    selectedForPair.clear();
     updatePairButton();
     save();
     return;
   }
 
-  // Remove selections that no longer exist.
-  const validIds = new Set(
-    units.map((u, i) => String(u.id ?? i))
-  );
-
-  selectedForPair = new Set(
-    [...selectedForPair].filter(id => validIds.has(id))
-  );
-
   const filtered = units
-    .map((u, i) => ({ unit: u, index: i }))
+    .map((unit, index) => ({ unit, index }))
     .filter(({ unit }) =>
       unit.members.some(name =>
         key(name).includes(key(participantSearchQuery))
@@ -106,9 +138,10 @@ function render() {
 
   if (!filtered.length) {
     el.list.className = 'participant-list empty';
+
     el.list.innerHTML = `
       <b>No matching participants found.</b>
-      <small>Try another name.</small>
+      <small>Try another name or clear your search.</small>
     `;
 
     updatePairButton();
@@ -118,36 +151,43 @@ function render() {
 
   el.list.className = 'participant-list';
 
-  el.list.innerHTML = filtered.map(({ unit: u, index: i }) => {
-    const id = String(u.id ?? i);
-    const selected = selectedForPair.has(id);
+  el.list.innerHTML = filtered.map(({ unit, index }) => {
+    const isDuo = unit.members.length === 2;
+    const selected = selectedForPair.has(unit.id);
 
     return `
       <div class="person-row">
         <div class="names">
-          <span>${esc(u.members.join(' + '))}</span>
+          <span>${esc(unit.members.join(' + '))}</span>
 
-          <span class="tag ${u.members.length === 2 ? '' : 'solo'}">
-            ${u.members.length === 2 ? 'DUO' : 'SOLO'}
+          <span class="tag ${isDuo ? '' : 'solo'}">
+            ${isDuo ? 'DUO' : 'SOLO'}
           </span>
         </div>
 
         <div class="row-actions">
-          ${u.members.length === 1
-            ? `<button
-                type="button"
-                data-select="${i}"
-                class="${selected ? 'selected-person' : ''}"
-              >
-                ${selected ? 'Selected ✓' : 'Select'}
-              </button>`
-            : `<button type="button" data-split="${i}">
-                Split duo
-              </button>`
+          ${
+            isDuo
+              ? `<button type="button" data-split="${index}">
+                   Split duo
+                 </button>`
+              : `<button
+                   type="button"
+                   data-select="${index}"
+                   class="${selected ? 'selected-person' : ''}"
+                   aria-pressed="${selected}"
+                 >
+                   ${selected ? 'Selected ✓' : 'Select'}
+                 </button>`
           }
 
-          <button type="button" data-edit="${i}">Edit</button>
-          <button type="button" data-remove="${i}">Remove</button>
+          <button type="button" data-edit="${index}">
+            Edit
+          </button>
+
+          <button type="button" data-remove="${index}">
+            Remove
+          </button>
         </div>
       </div>
     `;
@@ -167,34 +207,19 @@ function updatePairButton() {
   button.disabled = selected !== 2;
 }
 
-  el.list.className = 'participant-list';
-
-  el.list.innerHTML = units.map((u, i) => `
-    <div class="person-row">
-      <div class="names">
-        <span>${esc(u.members.join(' + '))}</span>
-        <span class="tag ${u.members.length === 2 ? '' : 'solo'}">
-          ${u.members.length === 2 ? 'DUO' : 'SOLO'}
-        </span>
-      </div>
-
-      <div class="row-actions">
-        <button data-edit="${i}" type="button">Edit</button>
-        <button data-remove="${i}" type="button">Remove</button>
-      </div>
-    </div>
-  `).join('');
-
-  save();
-}
-
-/* Add participants */
+/* =========================================
+   ADD PARTICIPANTS
+========================================= */
 
 function add(members) {
   members = members.map(clean).filter(Boolean);
 
   if (!members.length || members.length > 2) {
-    return 'Enter one participant or a duo.';
+    return 'Enter one participant or two duo members.';
+  }
+
+  if (members.some(name => !name)) {
+    return 'Please enter all participant names.';
   }
 
   if (new Set(members.map(key)).size !== members.length) {
@@ -202,103 +227,42 @@ function add(members) {
   }
 
   const existing = new Set(
-    units.flatMap(u => u.members.map(key))
+    units.flatMap(unit => unit.members.map(key))
   );
 
-  const duplicate = members.find(n => existing.has(key(n)));
+  const duplicate = members.find(name => existing.has(key(name)));
 
   if (duplicate) {
-    return `"${duplicate}" is already in the list.`;
+    return `"${duplicate}" is already in the participant list.`;
   }
 
   units.push({
-    id: Date.now() + '-' + Math.random(),
+    id: makeId(),
     members
   });
 
   return '';
 }
 
-/* Edit participants */
+el.kind.onchange = () => {
+  const isDuo = el.kind.value === 'duo';
 
-function edit(i) {
-  const old = units[i];
+  el.mateWrap.hidden = !isDuo;
+  el.mate.required = isDuo;
 
-  const first = prompt('Participant name:', old.members[0]);
-  if (first === null) return;
-
-  let next = [clean(first)];
-
-  if (old.members.length === 2) {
-    const second = prompt('Teammate name:', old.members[1]);
-    if (second === null) return;
-
-    next.push(clean(second));
-  }
-
-  const others = units
-    .filter((_, j) => j !== i)
-    .flatMap(u => u.members.map(key));
-
-  if (
-    next.some(n => !n) ||
-    new Set(next.map(key)).size !== next.length ||
-    next.some(n => others.includes(key(n)))
-  ) {
-    return alert('Names must be unique and cannot be empty.');
-  }
-
-  units[i].members = next;
-
-  clearResults();
-  render();
-}
-
-/* Excel upload */
-
-$('choose').onclick = () => el.file.click();
-
-el.file.onchange = e => {
-  if (e.target.files[0]) {
-    readFile(e.target.files[0]);
-  }
-
-  e.target.value = '';
-};
-
-el.drop.ondragover = e => {
-  e.preventDefault();
-  el.drop.classList.add('drag');
-};
-
-el.drop.ondragleave = () => {
-  el.drop.classList.remove('drag');
-};
-
-el.drop.ondrop = e => {
-  e.preventDefault();
-  el.drop.classList.remove('drag');
-
-  if (e.dataTransfer.files[0]) {
-    readFile(e.dataTransfer.files[0]);
+  if (!isDuo) {
+    el.mate.value = '';
   }
 };
 
-/* Manual participant entry */
+el.form.onsubmit = event => {
+  event.preventDefault();
 
-$('kind').onchange = () => {
-  el.mateWrap.hidden = el.kind.value !== 'duo';
-  el.mate.required = el.kind.value === 'duo';
-};
+  const members = el.kind.value === 'duo'
+    ? [el.name.value, el.mate.value]
+    : [el.name.value];
 
-el.form.onsubmit = e => {
-  e.preventDefault();
-
-  const error = add(
-    el.kind.value === 'duo'
-      ? [el.name.value, el.mate.value]
-      : [el.name.value]
-  );
+  const error = add(members);
 
   if (error) {
     return msg(el.importMsg, error, 'error');
@@ -313,60 +277,61 @@ el.form.onsubmit = e => {
   render();
 };
 
-/* Remove or clear participants */
+/* =========================================
+   EDIT PARTICIPANTS
+========================================= */
 
-$('clear').onclick = () => {
-  if (!units.length || confirm('Remove all participants?')) {
-    units = [];
-    fileName = '';
+function edit(index) {
+  const unit = units[index];
+  if (!unit) return;
 
-    clearResults();
+  const first = prompt('Participant name:', unit.members[0]);
+  if (first === null) return;
 
-    el.fileStatus.textContent = 'No file imported';
+  const next = [clean(first)];
 
-    hide(el.importMsg);
-    render();
-  }
-};
+  if (unit.members.length === 2) {
+    const second = prompt('Teammate name:', unit.members[1]);
+    if (second === null) return;
 
-
-/* Participant list actions */
-
-el.list.onclick = e => {
-  const remove = e.target.closest('[data-remove]');
-  const editButton = e.target.closest('[data-edit]');
-  const split = e.target.closest('[data-split]');
-  const select = e.target.closest('[data-select]');
-
-  if (remove) {
-    const index = Number(remove.dataset.remove);
-    const id = String(units[index]?.id ?? index);
-
-    selectedForPair.delete(id);
-    units.splice(index, 1);
-
-    clearResults();
-    render();
+    next.push(clean(second));
   }
 
-  if (editButton) {
-    edit(Number(editButton.dataset.edit));
+  if (next.some(name => !name)) {
+    return alert('Participant names cannot be empty.');
   }
 
-  if (split) {
-    const index = Number(split.dataset.split);
-    const duo = units[index];
-
-    if (duo && duo.members.length === 2) {
-      units.splice(index, 1,
-        { id: Date.now() + '-a', members: [duo.members[0]] },
-        { id: Date.now() + '-b', members: [duo.members[1]] }
-      );
-
-      clearResults();
-      render();
-    }
+  if (new Set(next.map(key)).size !== next.length) {
+    return alert('A participant cannot be paired with themselves.');
   }
+
+  const otherNames = units
+    .filter((_, i) => i !== index)
+    .flatMap(other => other.members.map(key));
+
+  const duplicate = next.find(name => otherNames.includes(key(name)));
+
+  if (duplicate) {
+    return alert(`"${duplicate}" already exists in another registration.`);
+  }
+
+  unit.members = next;
+
+  selectedForPair.delete(unit.id);
+
+  clearResults();
+  render();
+}
+
+/* =========================================
+   SELECT AND MANAGE DUOS
+========================================= */
+
+el.list.onclick = event => {
+  const select = event.target.closest('[data-select]');
+  const split = event.target.closest('[data-split]');
+  const editButton = event.target.closest('[data-edit]');
+  const remove = event.target.closest('[data-remove]');
 
   if (select) {
     const index = Number(select.dataset.select);
@@ -374,72 +339,124 @@ el.list.onclick = e => {
 
     if (!unit || unit.members.length !== 1) return;
 
-    const id = String(unit.id ?? index);
+    if (selectedForPair.has(unit.id)) {
+      selectedForPair.delete(unit.id);
+    } else {
+      if (selectedForPair.size >= 2) {
+        return msg(
+          el.importMsg,
+          'You can select only two solo participants at a time.',
+          'info'
+        );
+      }
 
-    if (selectedForPair.has(id)) {
-      selectedForPair.delete(id);
-    } else if (selectedForPair.size < 2) {
-      selectedForPair.add(id);
+      selectedForPair.add(unit.id);
     }
 
+    hide(el.importMsg);
+    render();
+    return;
+  }
+
+  if (split) {
+    const index = Number(split.dataset.split);
+    const duo = units[index];
+
+    if (!duo || duo.members.length !== 2) return;
+
+    const solos = duo.members.map(name => ({
+      id: makeId(),
+      members: [name]
+    }));
+
+    units.splice(index, 1, ...solos);
+
+    clearResults();
+    render();
+    return;
+  }
+
+  if (editButton) {
+    edit(Number(editButton.dataset.edit));
+    return;
+  }
+
+  if (remove) {
+    const index = Number(remove.dataset.remove);
+    const unit = units[index];
+
+    if (!unit) return;
+
+    const label = unit.members.join(' + ');
+
+    if (!confirm(`Remove ${label} from the participant list?`)) {
+      return;
+    }
+
+    selectedForPair.delete(unit.id);
+    units.splice(index, 1);
+
+    clearResults();
     render();
   }
 };
 
-/* Pair two selected solo participants */
+/* Make duo from two selected solo participants */
 
 $('pairSelected').onclick = () => {
   if (selectedForPair.size !== 2) return;
 
-  const selectedIndexes = units
-    .map((unit, index) => ({
-      index,
-      id: String(unit.id ?? index)
-    }))
-    .filter(item => selectedForPair.has(item.id))
-    .map(item => item.index)
-    .sort((a, b) => a - b);
-
-  if (selectedIndexes.length !== 2) return;
-
-  const [first, second] = selectedIndexes;
-
-  const person1 = units[first];
-  const person2 = units[second];
+  const selectedUnits = units.filter(unit =>
+    selectedForPair.has(unit.id)
+  );
 
   if (
-    !person1 ||
-    !person2 ||
-    person1.members.length !== 1 ||
-    person2.members.length !== 1
-  ) return;
+    selectedUnits.length !== 2 ||
+    selectedUnits.some(unit => unit.members.length !== 1)
+  ) {
+    selectedForPair.clear();
+    render();
+    return;
+  }
+
+  const first = selectedUnits[0];
+  const second = selectedUnits[1];
 
   const duo = {
-    id: Date.now() + '-duo',
+    id: makeId(),
     members: [
-      person1.members[0],
-      person2.members[0]
+      first.members[0],
+      second.members[0]
     ]
   };
 
-  units.splice(second, 1);
-  units.splice(first, 1, duo);
+  const firstIndex = units.indexOf(first);
+  const secondIndex = units.indexOf(second);
+
+  const removeIndexes = [firstIndex, secondIndex]
+    .sort((a, b) => b - a);
+
+  removeIndexes.forEach(index => units.splice(index, 1));
+
+  units.splice(Math.min(firstIndex, secondIndex), 0, duo);
 
   selectedForPair.clear();
   clearResults();
   render();
 };
 
-/* Search participants */
+/* =========================================
+   SEARCH PARTICIPANTS
+========================================= */
 
 $('searchParticipants').onclick = () => {
   participantSearchQuery = $('participantSearch').value.trim();
   render();
 };
 
-$('participantSearch').onkeydown = e => {
-  if (e.key === 'Enter') {
-    e.preventDefault();
+$('participantSearch').onkeydown = event => {
+  if (event.key === 'Enter') {
+    event.preventDefault();
     $('searchParticipants').click();
   }
 };
@@ -447,249 +464,343 @@ $('participantSearch').onkeydown = e => {
 $('clearParticipantSearch').onclick = () => {
   $('participantSearch').value = '';
   participantSearchQuery = '';
+
   render();
 };
 
-/* Pair two selected solo participants */
+/* =========================================
+   REMOVE ALL PARTICIPANTS
+========================================= */
 
-$('pairSelected').onclick = () => {
-  const selected = [
-    ...document.querySelectorAll('.pair-select:checked')
-  ].map(input => Number(input.value));
+$('clear').onclick = () => {
+  if (!units.length) return;
 
-  if (selected.length !== 2) return;
-
-  const [first, second] = selected.sort((a, b) => a - b);
-
-  const person1 = units[first];
-  const person2 = units[second];
-
-  if (
-    !person1 || !person2 ||
-    person1.members.length !== 1 ||
-    person2.members.length !== 1
-  ) {
+  if (!confirm('Remove all participants? This cannot be undone.')) {
     return;
   }
 
-  const duo = {
-    id: Date.now() + '-duo',
-    members: [
-      person1.members[0],
-      person2.members[0]
-    ]
-  };
+  units = [];
+  teams = [];
+  fileName = '';
+  selectedForPair.clear();
+  participantSearchQuery = '';
 
-  // Replace the two solo registrations with one duo.
-  units.splice(second, 1);
-  units.splice(first, 1, duo);
+  $('participantSearch').value = '';
+  el.fileStatus.textContent = 'No file imported';
 
+  hide(el.importMsg);
   clearResults();
   render();
 };
 
-/* Excel column detection */
+/* =========================================
+   EXCEL IMPORT
+========================================= */
 
-function headerKey(s) {
-  return String(s || '')
+$('choose').onclick = () => el.file.click();
+
+el.file.onchange = event => {
+  const file = event.target.files[0];
+
+  if (file) readFile(file);
+
+  event.target.value = '';
+};
+
+el.drop.ondragover = event => {
+  event.preventDefault();
+  el.drop.classList.add('drag');
+};
+
+el.drop.ondragleave = () => {
+  el.drop.classList.remove('drag');
+};
+
+el.drop.ondrop = event => {
+  event.preventDefault();
+  el.drop.classList.remove('drag');
+
+  const file = event.dataTransfer.files[0];
+
+  if (file) readFile(file);
+};
+
+/* Normalize Excel headings */
+
+function headerKey(value) {
+  return String(value || '')
     .toLowerCase()
     .normalize('NFKD')
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/[^a-z0-9]/g, '');
 }
 
-function findColumn(headers, rows, type) {
-  const candidates = headers.map((header, index) => {
-    const h = headerKey(header);
-    let score = 0;
+/* Identify the correct columns */
 
-    if (type === 'name') {
-      // Only recognise genuine participant-name headings.
-      if (h === 'fullname') score = 100;
-      else if (h === 'participantname') score = 95;
-      else if (h === 'nameofparticipant') score = 90;
-      else if (h === 'fullparticipantname') score = 90;
-      else if (h === 'name') score = 70;
+function identifyColumns(headers, rows) {
+  const normalized = headers.map(headerKey);
+
+  function findBest(type) {
+    const candidates = [];
+
+    normalized.forEach((header, index) => {
+      let score = 0;
+
+      if (type === 'name') {
+        if (header === 'fullname') score = 120;
+        else if (header === 'participantname') score = 110;
+        else if (header === 'nameofparticipant') score = 105;
+        else if (header === 'fullparticipantname') score = 105;
+        else if (header === 'name') score = 70;
+      }
+
+      if (type === 'type') {
+        if (header === 'registrationtype') score = 120;
+        else if (header === 'registration') score = 100;
+        else if (header === 'entrytype') score = 100;
+        else if (header.includes('solooraduo')) score = 120;
+        else if (header === 'soloduo') score = 100;
+      }
+
+      if (type === 'mate') {
+        if (header === 'teammatefullname') score = 120;
+        else if (header === 'teammate') score = 100;
+        else if (header === 'partnername') score = 95;
+        else if (header === 'duopartner') score = 100;
+        else if (header === 'partner') score = 80;
+      }
+
+      if (score > 0) {
+        const populated = rows.filter(row =>
+          clean(row[index])
+        ).length;
+
+        candidates.push({ index, score, populated });
+      }
+    });
+
+    candidates.sort((a, b) =>
+      b.score - a.score || b.populated - a.populated
+    );
+
+    return candidates[0] || null;
+  }
+
+  return {
+    name: findBest('name'),
+    type: findBest('type'),
+    mate: findBest('mate')
+  };
+}
+
+/* Find a header row, even if it isn't the first row */
+
+function findHeaderRow(matrix) {
+  let best = null;
+
+  const limit = Math.min(matrix.length, 30);
+
+  for (let rowIndex = 0; rowIndex < limit; rowIndex++) {
+    const headers = matrix[rowIndex].map(clean);
+    const columns = identifyColumns(headers, matrix.slice(rowIndex + 1));
+
+    if (!columns.name) continue;
+
+    let score = columns.name.score;
+
+    if (columns.type) score += 35;
+    if (columns.mate) score += 35;
+
+    if (!best || score > best.score) {
+      best = {
+        rowIndex,
+        headers,
+        columns,
+        score
+      };
     }
+  }
 
-    if (type === 'type') {
-      if (h === 'registrationtype') score = 100;
-      else if (h === 'registration') score = 90;
-      else if (h === 'entrytype') score = 90;
-      else if (h === 'soloduo') score = 85;
-      else if (h.includes('solooraduo')) score = 100;
-    }
+  return best;
+}
 
-    if (type === 'mate') {
-      if (h === 'teammatefullname') score = 100;
-      else if (
-        h.startsWith('teammate') &&
-        h.endsWith('fullname')
-      ) score = 95;
-      else if (h === 'teammate') score = 85;
-      else if (h === 'duopartner') score = 90;
-      else if (h === 'partnername') score = 85;
-      else if (h === 'partner') score = 75;
-    }
+function isDuoValue(value) {
+  const v = String(value || '').trim().toLowerCase();
 
-    if (!score) return null;
-
-    const populated = rows.filter(row =>
-      clean(row[header])
-    ).length;
-
-    return { index, score, populated };
-  }).filter(Boolean);
-
-  if (!candidates.length) return -1;
-
-  // Heading accuracy comes first.
-  // Populated cells only break ties between equally good headings.
-  candidates.sort((a, b) =>
-    b.score - a.score || b.populated - a.populated
+  return (
+    v === 'duo' ||
+    v === 'pair' ||
+    v === 'paired' ||
+    v === 'double' ||
+    v === '2' ||
+    v.includes('双人') ||
+    v.includes('两人')
   );
-
-  return candidates[0].index;
 }
 
 function readFile(file) {
   if (!window.XLSX) {
     return msg(
       el.importMsg,
-      'Excel reader did not load. Check your internet connection and refresh.',
+      'The Excel reader did not load. Check your internet connection and refresh the page.',
       'error'
     );
   }
 
   const reader = new FileReader();
 
-  reader.onload = e => {
+  reader.onload = event => {
     try {
       const workbook = XLSX.read(
-        new Uint8Array(e.target.result),
+        new Uint8Array(event.target.result),
         { type: 'array' }
       );
 
-      const sheet = workbook.Sheets[workbook.SheetNames[0]];
+      const sheetName = workbook.SheetNames[0];
+      const sheet = workbook.Sheets[sheetName];
 
-      const rows = XLSX.utils.sheet_to_json(sheet, {
+      const matrix = XLSX.utils.sheet_to_json(sheet, {
+        header: 1,
         defval: '',
         raw: false
       });
 
-      if (!rows.length) {
-        throw Error('The first worksheet is empty.');
+      if (!matrix.length) {
+        throw new Error('The first worksheet is empty.');
       }
 
-      const headers = Object.keys(rows[0]);
+      const header = findHeaderRow(matrix);
 
-      const nameColumn = findColumn(headers, rows, 'name');
-      const typeColumn = findColumn(headers, rows, 'type');
-      const mateColumn = findColumn(headers, rows, 'mate');
-
-      if (nameColumn < 0) {
-        throw Error(
-          'Could not find a participant name column. Please check your Excel headings.'
+      if (!header) {
+        throw new Error(
+          'Could not identify the participant name column. Please check the Excel headings.'
         );
       }
 
+      const { rowIndex, headers, columns } = header;
+
       const imported = [];
+      const seenPeople = new Map();
       const seenPairs = new Set();
-      const seenPeople = new Set();
 
-      for (const row of rows) {
-        const name = clean(row[headers[nameColumn]]);
+      const nameIndex = columns.name.index;
+      const typeIndex = columns.type?.index ?? -1;
+      const mateIndex = columns.mate?.index ?? -1;
 
-        const mate = mateColumn >= 0
-          ? clean(row[headers[mateColumn]])
-          : '';
+      for (let i = rowIndex + 1; i < matrix.length; i++) {
+        const row = matrix[i];
 
-        const type = typeColumn >= 0
-          ? String(row[headers[typeColumn]]).toLowerCase().trim()
-          : '';
+        const name = clean(row[nameIndex]);
 
         if (!name) continue;
 
-        // Detect duo registrations without treating a generic
-        // "Yes" answer as a duo.
-        const isDuo =
-          /\bduo\b|\bpair\b|\bpaired\b|\bdouble\b/.test(type) ||
-          type.includes('双人') ||
-          type === '2' ||
-          !!mate;
+        const mate = mateIndex >= 0
+          ? clean(row[mateIndex])
+          : '';
 
-        const members =
-          isDuo && mate && key(name) !== key(mate)
-            ? [name, mate]
-            : [name];
+        const type = typeIndex >= 0
+          ? row[typeIndex]
+          : '';
+
+        const duoRequested = isDuoValue(type);
+
+        if (duoRequested && !mate) {
+          throw new Error(
+            `The duo registration for "${name}" has no teammate name. Check the row below the heading "${headers[mateIndex] || 'Teammate'}".`
+          );
+        }
+
+        const members = duoRequested && mate
+          ? [name, mate]
+          : [name];
+
+        if (members.length === 2 && key(name) === key(mate)) {
+          throw new Error(
+            `"${name}" cannot be registered as their own teammate.`
+          );
+        }
 
         const signature = members
           .map(key)
           .sort()
           .join('::');
 
-        // Ignore repeated duo registrations, including reversed pairs.
+        // Ignore the same duo registered in reversed order.
         if (seenPairs.has(signature)) continue;
 
-        if (members.some(n => seenPeople.has(key(n)))) {
-          if (
-            members.length === 2 &&
-            members.every(n => seenPeople.has(key(n)))
-          ) {
-            continue;
-          }
+        // Detect people appearing in different registrations.
+        for (const member of members) {
+          const normalizedName = key(member);
 
-          throw Error(
-            'A participant appears in more than one registration: ' +
-            members.join(', ')
-          );
+          if (seenPeople.has(normalizedName)) {
+            const previous = seenPeople.get(normalizedName);
+
+            if (members.length === 2 && previous === signature) {
+              continue;
+            }
+
+            throw new Error(
+              `"${member}" appears in more than one registration. Please check the Excel file for duplicate entries.`
+            );
+          }
         }
 
         seenPairs.add(signature);
-        members.forEach(n => seenPeople.add(key(n)));
+
+        members.forEach(member => {
+          seenPeople.set(key(member), signature);
+        });
 
         imported.push({
-          id: 'file-' + Math.random(),
+          id: makeId(),
           members
         });
       }
 
       if (!imported.length) {
-        throw Error(
-          'No participant names found. Check that the name column contains data.'
+        throw new Error(
+          'No participant names were found below the detected header row.'
         );
       }
 
+      // Check against participants already in the website.
       const existing = new Set(
-        units.flatMap(u => u.members.map(key))
+        units.flatMap(unit => unit.members.map(key))
       );
 
       const duplicate = imported
-        .flatMap(u => u.members)
-        .find(n => existing.has(key(n)));
+        .flatMap(unit => unit.members)
+        .find(name => existing.has(key(name)));
 
       if (duplicate) {
-        throw Error(
-          `"${duplicate}" is already in the list. Clear the list before importing, or remove the duplicate.`
+        throw new Error(
+          `"${duplicate}" is already in the participant list. Clear the list before importing this file.`
         );
       }
 
+      // Only update the participant list after the whole file passes validation.
       units.push(...imported);
-      fileName = file.name;
 
+      fileName = file.name;
       el.fileStatus.textContent = 'Imported: ' + file.name;
 
+      selectedForPair.clear();
       clearResults();
       render();
 
+      const peopleImported = imported.reduce(
+        (total, unit) => total + unit.members.length,
+        0
+      );
+
       msg(
         el.importMsg,
-        `Imported ${imported.reduce((n, u) => n + u.members.length, 0)} participants from ${imported.length} registrations.`,
+        `Successfully imported ${peopleImported} participants from ${imported.length} registrations.`,
         'success'
       );
 
-    } catch (err) {
-      msg(el.importMsg, err.message, 'error');
+    } catch (error) {
+      msg(el.importMsg, error.message, 'error');
     }
   };
 
@@ -700,19 +811,33 @@ function readFile(file) {
   reader.readAsArrayBuffer(file);
 }
 
-/* Download Excel template */
+/* =========================================
+   DOWNLOAD EXCEL TEMPLATE
+========================================= */
 
 $('template').onclick = () => {
   if (!window.XLSX) {
-    return alert('Excel library not loaded.');
+    return msg(
+      el.importMsg,
+      'The Excel library did not load. Please refresh and try again.',
+      'error'
+    );
   }
 
-  const worksheet = XLSX.utils.json_to_sheet([
-    { Name: 'Alex', Registration: 'Duo', Teammate: 'Jamie' },
-    { Name: 'Jamie', Registration: 'Duo', Teammate: 'Alex' },
-    { Name: 'Taylor', Registration: 'Solo', Teammate: '' }
-  ]);
+  const rows = [
+    {
+      'Full Name': 'Alex',
+      Registration: 'Duo',
+      Teammate: 'Jamie'
+    },
+    {
+      'Full Name': 'Taylor',
+      Registration: 'Solo',
+      Teammate: ''
+    }
+  ];
 
+  const worksheet = XLSX.utils.json_to_sheet(rows);
   const workbook = XLSX.utils.book_new();
 
   XLSX.utils.book_append_sheet(
@@ -724,7 +849,9 @@ $('template').onclick = () => {
   XLSX.writeFile(workbook, 'TeamShuffle-Template.xlsx');
 };
 
-/* Team settings */
+/* =========================================
+   TEAM SETTINGS
+========================================= */
 
 function updateSettings() {
   const teamMode = el.mode.value === 'teams';
@@ -735,40 +862,45 @@ function updateSettings() {
 
   el.explain.textContent = teamMode
     ? `Participants will be distributed across ${el.value.value || 'your chosen'} teams, as evenly as possible.`
-    : `The number of teams will be calculated from your target of ${el.value.value || 'your chosen'} participants per team.`;
+    : `The number of teams will be calculated using your target of ${el.value.value || 'your chosen'} participants per team.`;
 }
 
 el.mode.onchange = updateSettings;
 el.value.oninput = updateSettings;
 
-/* Randomization and balancing */
+/* =========================================
+   RANDOMIZATION
+========================================= */
 
 function shuffle(array) {
-  array = array.slice();
+  const result = array.slice();
 
-  for (let i = array.length - 1; i > 0; i--) {
+  for (let i = result.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
 
-    [array[i], array[j]] = [array[j], array[i]];
+    [result[i], result[j]] = [result[j], result[i]];
   }
 
-  return array;
+  return result;
 }
 
-function score(teams) {
-  const sizes = teams.map(team =>
-    team.reduce((n, unit) => n + unit.members.length, 0)
+function teamSizes(result) {
+  return result.map(team =>
+    team.reduce((total, unit) => total + unit.members.length, 0)
   );
+}
 
-  const mean = sizes.reduce((a, b) => a + b, 0) / sizes.length;
+function allocationScore(result) {
+  const sizes = teamSizes(result);
+  const average = sizes.reduce((a, b) => a + b, 0) / sizes.length;
 
   return [
     Math.max(...sizes) - Math.min(...sizes),
-    sizes.reduce((n, x) => n + (x - mean) ** 2, 0)
+    sizes.reduce((total, size) => total + (size - average) ** 2, 0)
   ];
 }
 
-function better(a, b) {
+function isBetter(a, b) {
   return a[0] < b[0] ||
     (a[0] === b[0] && a[1] < b[1]);
 }
@@ -778,11 +910,11 @@ function allocate(source, teamCount, maxSize) {
   let bestScore = [Infinity, Infinity];
 
   const trials = Math.min(
-    1200,
-    Math.max(250, source.length * 20)
+    1500,
+    Math.max(300, source.length * 25)
   );
 
-  for (let k = 0; k < trials; k++) {
+  for (let attempt = 0; attempt < trials; attempt++) {
     const order = shuffle(source).sort(
       (a, b) => b.members.length - a.members.length
     );
@@ -798,10 +930,10 @@ function allocate(source, teamCount, maxSize) {
 
     for (const unit of order) {
       const possible = sizes
-        .map((size, i) => ({ size, i }))
-        .filter(x =>
+        .map((size, index) => ({ size, index }))
+        .filter(item =>
           maxSize === null ||
-          x.size + unit.members.length <= maxSize
+          item.size + unit.members.length <= maxSize
         );
 
       if (!possible.length) {
@@ -810,16 +942,16 @@ function allocate(source, teamCount, maxSize) {
       }
 
       const smallest = Math.min(
-        ...possible.map(x => x.size)
+        ...possible.map(item => item.size)
       );
 
       const tied = possible.filter(
-        x => x.size === smallest
+        item => item.size === smallest
       );
 
       const chosen = tied[
         Math.floor(Math.random() * tied.length)
-      ].i;
+      ].index;
 
       result[chosen].push(unit);
       sizes[chosen] += unit.members.length;
@@ -827,9 +959,9 @@ function allocate(source, teamCount, maxSize) {
 
     if (!valid) continue;
 
-    const currentScore = score(result);
+    const currentScore = allocationScore(result);
 
-    if (better(currentScore, bestScore)) {
+    if (isBetter(currentScore, bestScore)) {
       best = result;
       bestScore = currentScore;
 
@@ -862,19 +994,19 @@ function generate() {
   if (!Number.isInteger(value) || value < 1) {
     return msg(
       el.generateMsg,
-      'Enter a valid team setting.',
+      'Please enter a valid whole number.',
       'error'
     );
   }
 
   let source = el.keep.checked
-    ? units.map(u => ({
-        ...u,
-        members: u.members.slice()
+    ? units.map(unit => ({
+        id: unit.id,
+        members: unit.members.slice()
       }))
-    : units.flatMap(u =>
-        u.members.map(name => ({
-          id: Math.random(),
+    : units.flatMap(unit =>
+        unit.members.map(name => ({
+          id: makeId(),
           members: [name]
         }))
       );
@@ -890,15 +1022,12 @@ function generate() {
   if (teamCount > total) {
     return msg(
       el.generateMsg,
-      'You cannot create more teams than participants.',
+      'The number of teams cannot be greater than the number of participants.',
       'error'
     );
   }
 
-  if (
-    maxSize !== null &&
-    (!Number.isInteger(maxSize) || maxSize < 1)
-  ) {
+  if (maxSize !== null && (!Number.isInteger(maxSize) || maxSize < 1)) {
     return msg(
       el.generateMsg,
       'Maximum team size must be a positive whole number.',
@@ -912,18 +1041,15 @@ function generate() {
   ) {
     return msg(
       el.generateMsg,
-      'A duo is larger than the maximum team size. Increase the maximum or allow larger teams.',
+      'A duo is larger than the maximum team size. Increase the maximum or split the duo.',
       'error'
     );
   }
 
-  if (
-    maxSize !== null &&
-    teamCount * maxSize < total
-  ) {
+  if (maxSize !== null && teamCount * maxSize < total) {
     return msg(
       el.generateMsg,
-      `These settings provide only ${teamCount * maxSize} places for ${total} participants. Increase the number of teams or maximum team size.`,
+      `Your settings allow only ${teamCount * maxSize} places for ${total} participants. Increase the number of teams or maximum team size.`,
       'error'
     );
   }
@@ -933,14 +1059,14 @@ function generate() {
   if (!result) {
     return msg(
       el.generateMsg,
-      'These settings cannot fit everyone. Try more teams or a higher maximum team size.',
+      'These settings cannot accommodate everyone. Try more teams or a higher maximum team size.',
       'error'
     );
   }
 
-  teams = result.map((units, i) => ({
-    name: 'Team ' + (i + 1),
-    units
+  teams = result.map((team, index) => ({
+    name: 'Team ' + (index + 1),
+    units: shuffle(team)
   }));
 
   renderTeams();
@@ -953,40 +1079,45 @@ function generate() {
   });
 }
 
-/* Display generated teams */
+$('generate').onclick = generate;
+$('again').onclick = generate;
+
+/* =========================================
+   DISPLAY RESULTS
+========================================= */
 
 function renderTeams() {
-  const sizes = teams.map(team =>
-    team.units.reduce(
-      (n, unit) => n + unit.members.length,
-      0
-    )
-  );
+  const sizes = teamSizes(teams);
+
+  const difference = Math.max(...sizes) - Math.min(...sizes);
 
   el.summary.textContent =
-    `${teams.length} teams · ${count()} participants · size difference: ${Math.max(...sizes) - Math.min(...sizes)}`;
+    `${teams.length} teams · ${count()} participants · size difference: ${difference}`;
 
   el.grid.innerHTML = teams.map(team => {
     const total = team.units.reduce(
-      (n, unit) => n + unit.members.length,
+      (sum, unit) => sum + unit.members.length,
       0
     );
 
     return `
       <article class="team-card">
         <header>
-          <b>${team.name}</b>
+          <b>${esc(team.name)}</b>
           <span>${total} ${total === 1 ? 'person' : 'people'}</span>
         </header>
 
         <div class="team-members">
           ${team.units.map(unit =>
-            unit.members.map((name, i) => `
+            unit.members.map((name, index) => `
               <div class="team-member ${unit.members.length === 2 ? 'duo-member' : ''}">
                 <span>${esc(name)}</span>
-                ${unit.members.length === 2 && i === 0
-                  ? '<span class="duo-tag">DUO</span>'
-                  : ''}
+
+                ${
+                  unit.members.length === 2 && index === 0
+                    ? '<span class="duo-tag">DUO</span>'
+                    : ''
+                }
               </div>
             `).join('')
           ).join('')}
@@ -996,50 +1127,88 @@ function renderTeams() {
   }).join('');
 }
 
-/* Copy results */
-
-function textResults() {
-  return teams.map(team =>
-    `${team.name} (${team.units.reduce((n, u) => n + u.members.length, 0)} participants)\n` +
-    team.units.flatMap(u => u.members)
-      .map(name => '- ' + name)
-      .join('\n')
-  ).join('\n\n');
-}
-
-$('again').onclick = generate;
+/* =========================================
+   RESET RESULTS
+========================================= */
 
 $('reset').onclick = () => {
   clearResults();
 };
 
-$('copy').onclick = async () => {
-  try {
-    await navigator.clipboard.writeText(textResults());
-  } catch (e) {
-    const textarea = document.createElement('textarea');
+/* =========================================
+   COPY RESULTS
+========================================= */
 
-    textarea.value = textResults();
-    document.body.append(textarea);
+function resultsText() {
+  return teams.map(team => {
+    const total = team.units.reduce(
+      (sum, unit) => sum + unit.members.length,
+      0
+    );
 
-    textarea.select();
-    document.execCommand('copy');
+    const people = team.units.flatMap(unit =>
+      unit.members.map(name => {
+        return unit.members.length === 2
+          ? `${name} (DUO: ${unit.members.join(' + ')})`
+          : name;
+      })
+    );
 
-    textarea.remove();
+    return `${team.name} (${total} participants)\n` +
+      people.map(name => '- ' + name).join('\n');
+  }).join('\n\n');
+}
+
+async function copyText(text) {
+  if (navigator.clipboard && window.isSecureContext) {
+    await navigator.clipboard.writeText(text);
+    return;
   }
 
-  $('copy').textContent = 'Copied!';
+  const textarea = document.createElement('textarea');
 
-  setTimeout(() => {
-    $('copy').textContent = 'Copy';
-  }, 1400);
+  textarea.value = text;
+  textarea.style.position = 'fixed';
+  textarea.style.opacity = '0';
+
+  document.body.appendChild(textarea);
+  textarea.select();
+
+  const successful = document.execCommand('copy');
+
+  textarea.remove();
+
+  if (!successful) {
+    throw new Error('Copying was not successful.');
+  }
+}
+
+$('copy').onclick = async () => {
+  try {
+    await copyText(resultsText());
+
+    $('copy').textContent = 'Copied!';
+
+    setTimeout(() => {
+      $('copy').textContent = 'Copy';
+    }, 1500);
+
+  } catch (error) {
+    alert('Could not copy automatically. Please select and copy the results manually.');
+  }
 };
 
-/* Export teams to Excel */
+/* =========================================
+   EXPORT EXCEL
+========================================= */
 
 $('export').onclick = () => {
   if (!window.XLSX) {
-    return alert('Excel export library did not load.');
+    return alert('Excel export library did not load. Please refresh the page.');
+  }
+
+  if (!teams.length) {
+    return alert('Generate teams before exporting.');
   }
 
   const rows = [];
@@ -1063,10 +1232,10 @@ $('export').onclick = () => {
   const workbook = XLSX.utils.book_new();
 
   worksheet['!cols'] = [
-    { wch: 14 },
-    { wch: 25 },
-    { wch: 14 },
-    { wch: 30 }
+    { wch: 15 },
+    { wch: 30 },
+    { wch: 15 },
+    { wch: 35 }
   ];
 
   XLSX.utils.book_append_sheet(
@@ -1078,24 +1247,44 @@ $('export').onclick = () => {
   XLSX.writeFile(workbook, 'TeamShuffle-Results.xlsx');
 };
 
-/* Restore session data */
+/* =========================================
+   RESTORE SESSION
+========================================= */
 
 try {
   const saved = JSON.parse(
-    sessionStorage.getItem(KEY) || 'null'
+    sessionStorage.getItem(STORAGE_KEY) || 'null'
   );
 
   if (saved && Array.isArray(saved.units)) {
-    units = saved.units;
+    units = saved.units
+      .filter(unit =>
+        unit &&
+        Array.isArray(unit.members) &&
+        unit.members.length >= 1 &&
+        unit.members.length <= 2
+      )
+      .map(unit => ({
+        id: unit.id || makeId(),
+        members: unit.members.map(clean)
+      }));
+
     fileName = saved.fileName || '';
   }
-} catch (e) {}
+} catch (error) {
+  units = [];
+  fileName = '';
+}
 
 if (fileName) {
   el.fileStatus.textContent = 'Imported: ' + fileName;
 }
 
+/* =========================================
+   INITIALIZE
+========================================= */
+
 render();
 updateSettings();
 
-$('generate').onclick = generate;
+$('participantDropdown').open = false;
