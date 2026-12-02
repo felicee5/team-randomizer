@@ -248,16 +248,72 @@ el.list.onclick = e => {
   }
 };
 
+
 /* Excel column detection */
 
 function headerKey(s) {
   return String(s || '')
     .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
     .replace(/[^a-z0-9]/g, '');
 }
 
-function findColumn(headers, options) {
-  return headers.findIndex(h => options.includes(headerKey(h)));
+function findColumn(headers, rows, type) {
+  const rules = {
+    name: [
+      'fullname',
+      'participantname',
+      'participant',
+      'name'
+    ],
+    type: [
+      'registrationtype',
+      'registration',
+      'soloduo',
+      'entrytype',
+      'type'
+    ],
+    mate: [
+      'teammatefullname',
+      'teammate',
+      'duopartner',
+      'partnername',
+      'partner'
+    ]
+  };
+
+  const candidates = headers
+    .map((header, index) => {
+      const h = headerKey(header);
+      let score = 0;
+
+      for (const alias of rules[type]) {
+        if (h === alias) {
+          score = Math.max(score, alias.length + 100);
+        } else if (h.includes(alias)) {
+          score = Math.max(score, alias.length + 50);
+        }
+      }
+
+      if (!score) return null;
+
+      const populated = rows.filter(row =>
+        clean(row[header])
+      ).length;
+
+      return { index, score, populated };
+    })
+    .filter(Boolean);
+
+  if (!candidates.length) return -1;
+
+  // Prefer populated columns, then the strongest heading match.
+  candidates.sort((a, b) =>
+    b.populated - a.populated || b.score - a.score
+  );
+
+  return candidates[0].index;
 }
 
 function readFile(file) {
@@ -291,32 +347,15 @@ function readFile(file) {
 
       const headers = Object.keys(rows[0]);
 
-      const nameColumn = findColumn(headers, [
-        'name',
-        'fullname',
-        'participant',
-        'participantname'
-      ]);
+      const nameColumn = findColumn(headers, rows, 'name');
 
-      const typeColumn = findColumn(headers, [
-        'registration',
-        'registrationtype',
-        'type',
-        'soloduo',
-        'entrytype'
-      ]);
+      const typeColumn = findColumn(headers, rows, 'type');
 
-      const mateColumn = findColumn(headers, [
-        'teammate',
-        'partner',
-        'duopartner',
-        'partnername',
-        'teammatename'
-      ]);
+      const mateColumn = findColumn(headers, rows, 'mate');
 
       if (nameColumn < 0) {
         throw Error(
-          'Could not find a name column. Use a heading such as Name or Participant.'
+          'Could not find a participant name column. Please check your Excel headings.'
         );
       }
 
@@ -338,7 +377,8 @@ function readFile(file) {
         if (!name) continue;
 
         const isDuo =
-          ['duo', 'pair', 'paired', '2', 'double', 'yes'].includes(type) ||
+          /\bduo\b|\bpair\b|\bpaired\b|\bdouble\b|\byes\b/.test(type) ||
+          type === '2' ||
           !!mate;
 
         const members =
@@ -351,6 +391,8 @@ function readFile(file) {
           .sort()
           .join('::');
 
+        // Ignore a repeated duo registration, even if the
+        // two participants appear in reversed order.
         if (seenPairs.has(signature)) continue;
 
         if (members.some(n => seenPeople.has(key(n)))) {
@@ -368,7 +410,6 @@ function readFile(file) {
         }
 
         seenPairs.add(signature);
-
         members.forEach(n => seenPeople.add(key(n)));
 
         imported.push({
@@ -378,7 +419,7 @@ function readFile(file) {
       }
 
       if (!imported.length) {
-        throw Error('No participant names found.');
+        throw Error('No participant names found. Check that the name column contains data.');
       }
 
       const existing = new Set(
@@ -702,7 +743,7 @@ function renderTeams() {
         <div class="team-members">
           ${team.units.map(unit =>
             unit.members.map((name, i) => `
-              <div class="team-member">
+              <div class="team-member ${unit.members.length === 2 ? 'duo-member' : ''}">
                 <span>${esc(name)}</span>
                 ${unit.members.length === 2 && i === 0
                   ? '<span class="duo-tag">DUO</span>'
