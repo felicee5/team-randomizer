@@ -3,7 +3,7 @@
 :root {
   --background: #FFFDF9;
   --surface: #FFFFFF;
-  --duo: #FFFDF9;
+  --duo: #FFFFFF;
   --border: #D8CFBC;
   --text: #11120D;
   --muted: #777468;
@@ -526,7 +526,7 @@ button:disabled {
   gap: 10px;
   min-width: 0;
   padding: 12px 10px;
-  background: #F7F3EA;
+  background: #FFFFFF;
   border-bottom: 1px solid #EAE6DD;
   overflow-wrap: anywhere;
 }
@@ -538,7 +538,7 @@ button:disabled {
 /* Both members of every duo share this background */
 
 .team-member.duo-member {
-  background: #FFFFFF;
+  background: #F7F3EA;
 }
 
 .team-member.duo-member:first-child {
