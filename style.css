@@ -550,6 +550,8 @@ button:disabled {
 }
 
 .duo-tag {
+  background: #FFFFFF;
+  color: #565449;
   flex-shrink: 0;
 }
 
