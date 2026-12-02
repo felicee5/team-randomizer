@@ -100,35 +100,64 @@
           + Add participant
         </button>
       </form>
-
-      <!-- Participant list -->
-      <div style="margin-top: 25px;">
-        <div class="section-heading">
-          <h3 style="margin:0;">Participant list</h3>
-
-          <button
-            class="btn btn-danger"
-            type="button"
-            id="clear"
-          >
-            Clear all
-          </button>
+      
+      <!-- Collapsible participant list -->
+      <details class="participant-dropdown" id="participantDropdown">
+        <summary>
+          <span>Participant list</span>
+          <span class="dropdown-arrow">⌄</span>
+        </summary>
+      
+        <div class="participant-dropdown-content">
+      
+          <!-- Search participants -->
+          <div class="participant-search">
+            <input
+              type="text"
+              id="participantSearch"
+              placeholder="Search participant name..."
+            >
+      
+            <button
+              class="btn btn-primary"
+              type="button"
+              id="searchParticipants"
+            >
+              Search
+            </button>
+      
+            <button
+              class="btn"
+              type="button"
+              id="clearParticipantSearch"
+            >
+              Clear
+            </button>
+          </div>
+      
+          <!-- Participant list -->
+          <div class="participant-list empty" id="list">
+            <span class="empty-icon">☷</span>
+            <b>No participants yet</b>
+            <small>Upload a file or add participants above.</small>
+          </div>
+      
+          <!-- Pairing controls -->
+          <div class="manage-duos">
+            <p>Select two solo participants to pair them together.</p>
+      
+            <button
+              class="btn btn-primary"
+              type="button"
+              id="pairSelected"
+              disabled
+            >
+              Make duo (0 selected)
+            </button>
+          </div>
+      
         </div>
-
-        <div class="participant-list empty" id="list">
-          <span class="empty-icon">☷</span>
-          <b>No participants yet</b>
-          <small>Upload a file or add participants above.</small>
-        </div>
-        
-        <div class="manage-duos">
-          <p>Select two solo participants to pair them together.</p>
-          <button class="btn btn-primary" type="button" id="pairSelected" disabled>
-            Make duo (0 selected)
-          </button>
-        </div>
-      </div>
-    </section>
+      </details>
 
     <!-- Team settings -->
     <section class="section" id="settings">
