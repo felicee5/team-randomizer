@@ -3,6 +3,8 @@ const KEY = 'teamshuffle_session_v1';
 let units = [];
 let teams = [];
 let fileName = '';
+let selectedForPair = new Set();
+let participantSearchQuery = '';
 
 const $ = id => document.getElementById(id);
 
@@ -65,10 +67,11 @@ function clearResults() {
 
 /* Render participant list */
 
-
 function render() {
   el.count.textContent =
     count() + (count() === 1 ? ' person' : ' people');
+
+  const button = $('pairSelected');
 
   if (!units.length) {
     el.list.className = 'participant-list empty';
@@ -78,6 +81,36 @@ function render() {
       <small>Upload a file or add participants above.</small>
     `;
 
+    selectedForPair.clear();
+    updatePairButton();
+    save();
+    return;
+  }
+
+  // Remove selections that no longer exist.
+  const validIds = new Set(
+    units.map((u, i) => String(u.id ?? i))
+  );
+
+  selectedForPair = new Set(
+    [...selectedForPair].filter(id => validIds.has(id))
+  );
+
+  const filtered = units
+    .map((u, i) => ({ unit: u, index: i }))
+    .filter(({ unit }) =>
+      unit.members.some(name =>
+        key(name).includes(key(participantSearchQuery))
+      )
+    );
+
+  if (!filtered.length) {
+    el.list.className = 'participant-list empty';
+    el.list.innerHTML = `
+      <b>No matching participants found.</b>
+      <small>Try another name.</small>
+    `;
+
     updatePairButton();
     save();
     return;
@@ -85,27 +118,40 @@ function render() {
 
   el.list.className = 'participant-list';
 
-  el.list.innerHTML = units.map((u, i) => `
-    <div class="person-row">
-      <div class="names">
-        ${u.members.length === 1
-          ? `<input type="checkbox" class="pair-select" value="${i}" aria-label="Select ${esc(u.members[0])}">`
-          : ''}
-        <span>${esc(u.members.join(' + '))}</span>
-        <span class="tag ${u.members.length === 2 ? '' : 'solo'}">
-          ${u.members.length === 2 ? 'DUO' : 'SOLO'}
-        </span>
-      </div>
+  el.list.innerHTML = filtered.map(({ unit: u, index: i }) => {
+    const id = String(u.id ?? i);
+    const selected = selectedForPair.has(id);
 
-      <div class="row-actions">
-        ${u.members.length === 2
-          ? `<button data-split="${i}" type="button">Split duo</button>`
-          : ''}
-        <button data-edit="${i}" type="button">Edit</button>
-        <button data-remove="${i}" type="button">Remove</button>
+    return `
+      <div class="person-row">
+        <div class="names">
+          <span>${esc(u.members.join(' + '))}</span>
+
+          <span class="tag ${u.members.length === 2 ? '' : 'solo'}">
+            ${u.members.length === 2 ? 'DUO' : 'SOLO'}
+          </span>
+        </div>
+
+        <div class="row-actions">
+          ${u.members.length === 1
+            ? `<button
+                type="button"
+                data-select="${i}"
+                class="${selected ? 'selected-person' : ''}"
+              >
+                ${selected ? 'Selected ✓' : 'Select'}
+              </button>`
+            : `<button type="button" data-split="${i}">
+                Split duo
+              </button>`
+          }
+
+          <button type="button" data-edit="${i}">Edit</button>
+          <button type="button" data-remove="${i}">Remove</button>
+        </div>
       </div>
-    </div>
-  `).join('');
+    `;
+  }).join('');
 
   updatePairButton();
   save();
@@ -115,7 +161,7 @@ function updatePairButton() {
   const button = $('pairSelected');
   if (!button) return;
 
-  const selected = document.querySelectorAll('.pair-select:checked').length;
+  const selected = selectedForPair.size;
 
   button.textContent = `Make duo (${selected} selected)`;
   button.disabled = selected !== 2;
@@ -283,13 +329,22 @@ $('clear').onclick = () => {
   }
 };
 
+
+/* Participant list actions */
+
 el.list.onclick = e => {
   const remove = e.target.closest('[data-remove]');
   const editButton = e.target.closest('[data-edit]');
   const split = e.target.closest('[data-split]');
+  const select = e.target.closest('[data-select]');
 
   if (remove) {
-    units.splice(Number(remove.dataset.remove), 1);
+    const index = Number(remove.dataset.remove);
+    const id = String(units[index]?.id ?? index);
+
+    selectedForPair.delete(id);
+    units.splice(index, 1);
+
     clearResults();
     render();
   }
@@ -313,9 +368,86 @@ el.list.onclick = e => {
     }
   }
 
-  if (e.target.classList.contains('pair-select')) {
-    updatePairButton();
+  if (select) {
+    const index = Number(select.dataset.select);
+    const unit = units[index];
+
+    if (!unit || unit.members.length !== 1) return;
+
+    const id = String(unit.id ?? index);
+
+    if (selectedForPair.has(id)) {
+      selectedForPair.delete(id);
+    } else if (selectedForPair.size < 2) {
+      selectedForPair.add(id);
+    }
+
+    render();
   }
+};
+
+/* Pair two selected solo participants */
+
+$('pairSelected').onclick = () => {
+  if (selectedForPair.size !== 2) return;
+
+  const selectedIndexes = units
+    .map((unit, index) => ({
+      index,
+      id: String(unit.id ?? index)
+    }))
+    .filter(item => selectedForPair.has(item.id))
+    .map(item => item.index)
+    .sort((a, b) => a - b);
+
+  if (selectedIndexes.length !== 2) return;
+
+  const [first, second] = selectedIndexes;
+
+  const person1 = units[first];
+  const person2 = units[second];
+
+  if (
+    !person1 ||
+    !person2 ||
+    person1.members.length !== 1 ||
+    person2.members.length !== 1
+  ) return;
+
+  const duo = {
+    id: Date.now() + '-duo',
+    members: [
+      person1.members[0],
+      person2.members[0]
+    ]
+  };
+
+  units.splice(second, 1);
+  units.splice(first, 1, duo);
+
+  selectedForPair.clear();
+  clearResults();
+  render();
+};
+
+/* Search participants */
+
+$('searchParticipants').onclick = () => {
+  participantSearchQuery = $('participantSearch').value.trim();
+  render();
+};
+
+$('participantSearch').onkeydown = e => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    $('searchParticipants').click();
+  }
+};
+
+$('clearParticipantSearch').onclick = () => {
+  $('participantSearch').value = '';
+  participantSearchQuery = '';
+  render();
 };
 
 /* Pair two selected solo participants */
