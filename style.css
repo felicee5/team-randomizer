@@ -659,3 +659,40 @@ footer {
     padding: 6px;
   }
 }
+
+/* Manage duo controls */
+
+.manage-duos {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.manage-duos p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.manage-duos button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.pair-select {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+@media (max-width: 480px) {
+  .manage-duos {
+    align-items: stretch;
+    flex-direction: column;
+  }
+}
