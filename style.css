@@ -696,3 +696,99 @@ footer {
     flex-direction: column;
   }
 }
+
+/* Collapsible participant list */
+
+.participant-dropdown {
+  margin-top: 25px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: #FFFFFF;
+  overflow: hidden;
+}
+
+.participant-dropdown summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 17px 20px;
+  cursor: pointer;
+  list-style: none;
+  font-weight: 700;
+}
+
+.participant-dropdown summary::-webkit-details-marker {
+  display: none;
+}
+
+.dropdown-arrow {
+  color: var(--muted);
+  font-size: 22px;
+  transition: transform 0.2s;
+}
+
+.participant-dropdown[open] .dropdown-arrow {
+  transform: rotate(180deg);
+}
+
+.participant-dropdown-content {
+  padding: 0 18px 18px;
+  border-top: 1px solid var(--border);
+}
+
+.participant-search {
+  display: flex;
+  gap: 10px;
+  margin: 18px 0;
+}
+
+.participant-search input {
+  flex: 1;
+  min-width: 0;
+  padding: 11px 13px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--background);
+  color: var(--text);
+  outline: none;
+}
+
+.participant-search input:focus {
+  border-color: var(--accent);
+}
+
+.selected-person {
+  background: var(--duo) !important;
+  color: var(--text) !important;
+  border-radius: 8px !important;
+}
+
+.manage-duos {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.manage-duos p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+@media (max-width: 600px) {
+  .participant-search {
+    flex-wrap: wrap;
+  }
+
+  .participant-search input {
+    flex-basis: 100%;
+  }
+
+  .manage-duos {
+    align-items: stretch;
+    flex-direction: column;
+  }
+}
