@@ -443,22 +443,37 @@ function headerKey(value) {
 
 function findHeaderRow(matrix) {
   for (let i = 0; i < Math.min(matrix.length, 30); i++) {
-    const headers = matrix[i].map(clean);
-    const normalized = headers.map(headerKey);
+    const headers = matrix[i].map(headerKey);
 
     const nameColumns = [];
     const mateColumns = [];
     let typeIndex = -1;
 
-    normalized.forEach((header, index) => {
-      if (header === 'fullname') nameColumns.push(index);
-
-      if (header === 'teammatesfullname') mateColumns.push(index);
-
+    headers.forEach((header, index) => {
+      // Both XJTLU and non-XJTLU participant name columns
       if (
-        header.includes('aresigningu') ||
-        header.includes('soloordu') ||
-        header.includes('registrationtype')
+        header === 'fullname' ||
+        (header.includes('fullname') &&
+         !header.includes('teammate'))
+      ) {
+        nameColumns.push(index);
+      }
+
+      // Both teammate name columns
+      if (
+        header.includes('teammate') &&
+        header.includes('fullname')
+      ) {
+        mateColumns.push(index);
+      }
+
+      // Microdot's actual "signing up as solo or duo" heading
+      if (
+        (header.includes('signingup') &&
+         header.includes('solo') &&
+         header.includes('duo')) ||
+        header === 'registrationtype' ||
+        header === 'registration'
       ) {
         typeIndex = index;
       }
@@ -477,6 +492,14 @@ function findHeaderRow(matrix) {
   return null;
 }
 
+function firstNonEmpty(row, indexes) {
+  for (const index of indexes) {
+    const value = clean(row[index]);
+    if (value) return value;
+  }
+  return '';
+}
+
 function isDuoValue(value) {
   const v = String(value || '').toLowerCase();
 
@@ -485,15 +508,6 @@ function isDuoValue(value) {
     v.includes('双人') ||
     v.includes('pair')
   );
-}
-
-function firstNonEmpty(row, indexes) {
-  for (const index of indexes) {
-    const value = clean(row[index]);
-    if (value) return value;
-  }
-
-  return '';
 }
 
 function readFile(file) {
@@ -534,7 +548,7 @@ function readFile(file) {
 
       if (!header) {
         throw new Error(
-          'Could not identify the Microdot Forms participant columns.'
+          'Could not identify the participant name and registration columns.'
         );
       }
 
@@ -546,49 +560,60 @@ function readFile(file) {
       } = header;
 
       const imported = [];
-      const seenPeople = new Map();
+      const seenPeople = new Set();
       const seenPairs = new Set();
+
+      let skipped = 0;
 
       for (let i = rowIndex + 1; i < matrix.length; i++) {
         const row = matrix[i];
 
-        // The participant can be in either Full Name column.
+        // Find the participant in either Full Name column.
         const name = firstNonEmpty(row, nameColumns);
 
-        if (!name) continue;
+        // Find the teammate in either teammate-name column.
+        const mate = firstNonEmpty(row, mateColumns);
 
         const registration = clean(row[typeIndex]);
         const isDuo = isDuoValue(registration);
 
-        // The teammate can also be in either teammate-name column.
-        const mate = firstNonEmpty(row, mateColumns);
+        if (!name) {
+          if (mate) {
+            throw new Error(
+              `A teammate name was found without a participant name on spreadsheet row ${i + 1}.`
+            );
+          }
+          skipped++;
+          continue;
+        }
 
         if (isDuo && !mate) {
           throw new Error(
-            `Duo registration for "${name}" has no teammate name.`
+            `Duo registration for "${name}" has no teammate name. Check spreadsheet row ${i + 1}.`
           );
         }
 
         const members = isDuo ? [name, mate] : [name];
 
-        if (members.length === 2 && key(name) === key(mate)) {
+        if (
+          members.length === 2 &&
+          key(name) === key(mate)
+        ) {
           throw new Error(
             `"${name}" cannot be paired with themselves.`
           );
         }
 
-        // Treat A + B and B + A as the same duo.
         const signature = members
           .map(key)
           .sort()
           .join('::');
 
+        // Ignore a repeated duo registration, including reversed pairs.
         if (seenPairs.has(signature)) continue;
 
         for (const member of members) {
-          const normalized = key(member);
-
-          if (seenPeople.has(normalized)) {
+          if (seenPeople.has(key(member))) {
             throw new Error(
               `"${member}" appears in more than one registration. Please check for duplicates.`
             );
@@ -596,10 +621,7 @@ function readFile(file) {
         }
 
         seenPairs.add(signature);
-
-        members.forEach(member => {
-          seenPeople.set(key(member), signature);
-        });
+        members.forEach(member => seenPeople.add(key(member)));
 
         imported.push({
           id: makeId(),
@@ -608,10 +630,12 @@ function readFile(file) {
       }
 
       if (!imported.length) {
-        throw new Error('No participant names were found in the spreadsheet.');
+        throw new Error(
+          'No participant names were found in the spreadsheet.'
+        );
       }
 
-      // Check for names already in the website.
+      // Check for duplicates against the existing website list.
       const existing = new Set(
         units.flatMap(unit => unit.members.map(key))
       );
@@ -648,11 +672,17 @@ function readFile(file) {
 
       msg(
         el.importMsg,
-        `Imported ${people} participants successfully: ${solos} solo registrations and ${duos} duos.`,
+        `Imported ${people} participants from ${imported.length} registrations: ${solos} solo and ${duos} duos.`,
         'success'
       );
 
+      if (skipped > 0) {
+        console.warn(`Skipped ${skipped} empty spreadsheet rows.`);
+      }
+
     } catch (error) {
+      console.error('Excel import error:', error);
+
       msg(
         el.importMsg,
         error.message || 'Could not import this file.',
@@ -744,17 +774,23 @@ function isBetter(a, b) {
 }
 
 function allocate(source, teamCount, maxSize) {
+  if (!source.length || teamCount < 1) return null;
+
   let best = null;
   let bestScore = [Infinity, Infinity];
 
-  const trials = Math.min(1500, Math.max(300, source.length * 25));
+  const trials = 3000;
 
   for (let attempt = 0; attempt < trials; attempt++) {
     const order = shuffle(source).sort(
       (a, b) => b.members.length - a.members.length
     );
 
-    const result = Array.from({ length: teamCount }, () => []);
+    const result = Array.from(
+      { length: teamCount },
+      () => []
+    );
+
     const sizes = Array(teamCount).fill(0);
     let valid = true;
 
@@ -762,7 +798,8 @@ function allocate(source, teamCount, maxSize) {
       const possible = sizes
         .map((size, index) => ({ size, index }))
         .filter(item =>
-          maxSize === null || item.size + unit.members.length <= maxSize
+          maxSize === null ||
+          item.size + unit.members.length <= maxSize
         );
 
       if (!possible.length) {
@@ -770,9 +807,17 @@ function allocate(source, teamCount, maxSize) {
         break;
       }
 
-      const smallest = Math.min(...possible.map(item => item.size));
-      const tied = possible.filter(item => item.size === smallest);
-      const chosen = tied[Math.floor(Math.random() * tied.length)].index;
+      // Prefer the smallest team, randomizing ties.
+      const smallest = Math.min(
+        ...possible.map(item => item.size)
+      );
+
+      const tied = possible.filter(
+        item => item.size === smallest
+      );
+
+      const chosen =
+        tied[Math.floor(Math.random() * tied.length)].index;
 
       result[chosen].push(unit);
       sizes[chosen] += unit.members.length;
@@ -780,19 +825,20 @@ function allocate(source, teamCount, maxSize) {
 
     if (!valid) continue;
 
-    const currentScore = allocationScore(result);
+    const score = allocationScore(result);
 
-    if (isBetter(currentScore, bestScore)) {
+    if (isBetter(score, bestScore)) {
       best = result;
-      bestScore = currentScore;
+      bestScore = score;
 
-      if (currentScore[0] <= 1 && currentScore[1] < 0.5) break;
+      if (score[0] <= 1 && score[1] < 0.5) {
+        break;
+      }
     }
   }
 
   return best;
 }
-
 
 function generate() {
   hide(el.generateMsg);
