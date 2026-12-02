@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#FFFDF9">
+  <meta name="description" content="A simple tool for organising and randomizing teams.">
   <title>TeamShuffle | Team Randomizer</title>
   <link rel="stylesheet" href="style.css">
 </head>
@@ -11,7 +12,6 @@
 <body>
   <main class="app">
 
-    <!-- Header -->
     <header class="topbar">
       <div class="brand">
         <div class="brand-mark">T</div>
@@ -19,7 +19,7 @@
       </div>
     </header>
 
-    <!-- Participants -->
+    <!-- 01 PARTICIPANTS -->
     <section class="section" id="participants">
       <div class="section-heading">
         <div class="heading-left">
@@ -29,7 +29,7 @@
         <span class="count-pill" id="count">0 people</span>
       </div>
 
-      <!-- Excel upload -->
+      <!-- Excel import -->
       <div class="upload-area" id="drop">
         <div class="upload-info">
           <div class="upload-icon">↑</div>
@@ -52,114 +52,104 @@
       </div>
 
       <div class="upload-bottom">
-        <span class="file-status" id="fileStatus">
-          No file imported
-        </span>
-
+        <span class="file-status" id="fileStatus">No file imported</span>
         <button class="text-button" type="button" id="template">
           Download Excel template
         </button>
       </div>
 
-      <div
-        class="message"
-        id="importMsg"
-        aria-live="polite"
-      ></div>
+      <div class="message" id="importMsg" aria-live="polite"></div>
 
-      <!-- Manual participant entry -->
-      <form class="add-form" id="addForm">
-        <div class="field">
-          <label for="name">Participant name</label>
-          <input
-            type="text"
-            id="name"
-            placeholder="Enter name"
-            required
-          >
+      <!-- Manual registration -->
+      <div class="manual-entry">
+        <div class="manual-heading">
+          <h3>Add participants manually</h3>
+          <p>Add one participant or register two people as a duo.</p>
         </div>
 
-        <div class="field">
-          <label for="kind">Registration</label>
-          <select id="kind">
-            <option value="solo">Solo</option>
-            <option value="duo">Duo</option>
-          </select>
-        </div>
+        <form class="add-form" id="addForm">
+          <div class="field">
+            <label for="name">Participant name</label>
+            <input
+              type="text"
+              id="name"
+              placeholder="Enter name"
+              autocomplete="off"
+              required
+            >
+          </div>
 
-        <div class="field" id="mateWrap" hidden>
-          <label for="mate">Teammate name</label>
-          <input
-            type="text"
-            id="mate"
-            placeholder="Enter teammate name"
-          >
-        </div>
+          <div class="field">
+            <label for="kind">Registration</label>
+            <select id="kind">
+              <option value="solo">Solo</option>
+              <option value="duo">Duo</option>
+            </select>
+          </div>
 
-        <button class="btn btn-primary" type="submit">
-          + Add participant
-        </button>
-      </form>
-      
+          <div class="field" id="mateWrap" hidden>
+            <label for="mate">Teammate name</label>
+            <input
+              type="text"
+              id="mate"
+              placeholder="Enter teammate name"
+              autocomplete="off"
+            >
+          </div>
+
+          <button class="btn btn-primary add-button" type="submit">
+            + Add participant
+          </button>
+        </form>
+      </div>
+
       <!-- Collapsible participant list -->
       <details class="participant-dropdown" id="participantDropdown">
         <summary>
           <span>Participant list</span>
-          <span class="dropdown-arrow">⌄</span>
+          <span class="dropdown-arrow" aria-hidden="true"></span>
         </summary>
-      
+
         <div class="participant-dropdown-content">
-      
-          <!-- Search participants -->
+
           <div class="participant-search">
             <input
-              type="text"
+              type="search"
               id="participantSearch"
               placeholder="Search participant name..."
+              autocomplete="off"
             >
-      
-            <button
-              class="btn btn-primary"
-              type="button"
-              id="searchParticipants"
-            >
+
+            <button class="btn btn-primary" type="button" id="searchParticipants">
               Search
             </button>
-      
-            <button
-              class="btn"
-              type="button"
-              id="clearParticipantSearch"
-            >
+
+            <button class="btn" type="button" id="clearParticipantSearch">
               Clear
             </button>
           </div>
-      
-          <!-- Participant list -->
+
           <div class="participant-list empty" id="list">
             <span class="empty-icon">☷</span>
             <b>No participants yet</b>
             <small>Upload a file or add participants above.</small>
           </div>
-      
-          <!-- Pairing controls -->
+
           <div class="manage-duos">
-            <p>Select two solo participants to pair them together.</p>
-      
-            <button
-              class="btn btn-primary"
-              type="button"
-              id="pairSelected"
-              disabled
-            >
+            <div>
+              <h4>Manage duos</h4>
+              <p>Select two solo participants to pair them together.</p>
+            </div>
+
+            <button class="btn btn-primary" type="button" id="pairSelected" disabled>
               Make duo (0 selected)
             </button>
           </div>
-      
         </div>
       </details>
+    </section>
 
-    <!-- Team settings -->
+    <!-- 02 TEAM SETTINGS -->
     <section class="section" id="settings">
       <div class="section-heading">
         <div class="heading-left">
@@ -178,33 +168,18 @@
         </div>
 
         <div class="field">
-          <label for="value" id="valueLabel">
-            Number of teams
-          </label>
-          <input
-            type="number"
-            id="value"
-            min="1"
-            value="2"
-          >
+          <label for="value" id="valueLabel">Number of teams</label>
+          <input type="number" id="value" min="1" value="2">
         </div>
 
         <div class="field">
-          <label for="max">
-            Maximum team size (optional)
-          </label>
-          <input
-            type="number"
-            id="max"
-            min="1"
-            placeholder="No limit"
-          >
+          <label for="max">Maximum team size (optional)</label>
+          <input type="number" id="max" min="1" placeholder="No limit">
         </div>
       </div>
 
       <p class="helper-text" id="explain">
-        Participants will be distributed across 2 teams,
-        as evenly as possible.
+        Participants will be distributed across 2 teams, as evenly as possible.
       </p>
 
       <label class="toggle-row">
@@ -213,45 +188,28 @@
       </label>
 
       <div class="generate-area">
-        <button
-          class="btn btn-primary"
-          type="button"
-          id="generate"
-        >
+        <button class="btn btn-primary generate-button" type="button" id="generate">
           Randomize teams
         </button>
       </div>
 
-      <div
-        class="message"
-        id="generateMsg"
-        aria-live="polite"
-      ></div>
+      <div class="message" id="generateMsg" aria-live="polite"></div>
     </section>
 
-    <!-- Generated teams -->
+    <!-- 03 RESULTS -->
     <section class="section" id="results" hidden>
       <div class="results-heading">
         <div class="results-title">
           <span class="step">03</span>
-          <h2>Your teams</h2>
-          <span class="summary" id="summary"></span>
+          <div>
+            <h2>Your teams</h2>
+            <span class="summary" id="summary"></span>
+          </div>
         </div>
 
         <div class="results-actions">
-          <button
-            class="btn"
-            type="button"
-            id="copy"
-          >
-            Copy
-          </button>
-
-          <button
-            class="btn btn-primary"
-            type="button"
-            id="export"
-          >
+          <button class="btn" type="button" id="copy">Copy</button>
+          <button class="btn btn-primary" type="button" id="export">
             Export Excel
           </button>
         </div>
@@ -260,35 +218,25 @@
       <div class="team-grid" id="teamGrid"></div>
 
       <div class="results-footer">
-        <button
-          class="btn"
-          type="button"
-          id="again"
-        >
+        <button class="btn" type="button" id="again">
           ↻ Randomize again
         </button>
 
-        <button
-          class="btn btn-danger"
-          type="button"
-          id="reset"
-        >
+        <button class="btn btn-danger" type="button" id="reset">
           Reset results
         </button>
       </div>
     </section>
 
-    <!-- Footer -->
     <footer>
       Participant data stays in this browser session.
     </footer>
 
   </main>
 
-  <!-- Excel import and export library -->
+  <!-- SheetJS: Excel import and export -->
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 
-  <!-- TeamShuffle logic -->
   <script src="script.js"></script>
 </body>
 </html>
