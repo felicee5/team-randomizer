@@ -4,11 +4,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#FFFDF9">
-  <meta name="description" content="A simple tool for organising and randomizing teams.">
   <title>TeamShuffle | Team Randomizer</title>
   <link rel="stylesheet" href="style.css">
 </head>
-
 <body>
   <main class="app">
 
@@ -29,7 +27,7 @@
         <span class="count-pill" id="count">0 people</span>
       </div>
 
-      <!-- Excel import -->
+      <!-- Excel upload -->
       <div class="upload-area" id="drop">
         <div class="upload-info">
           <div class="upload-icon">↑</div>
@@ -39,12 +37,7 @@
           </div>
         </div>
 
-        <input
-          type="file"
-          id="file"
-          accept=".xlsx,.xls,.csv"
-          hidden
-        >
+        <input type="file" id="file" accept=".xlsx,.xls,.csv" hidden>
 
         <button class="btn" type="button" id="choose">
           Choose file
@@ -60,7 +53,7 @@
 
       <div class="message" id="importMsg" aria-live="polite"></div>
 
-      <!-- Manual registration -->
+      <!-- Manual entry -->
       <div class="manual-entry">
         <div class="manual-heading">
           <h3>Add participants manually</h3>
@@ -70,13 +63,7 @@
         <form class="add-form" id="addForm">
           <div class="field">
             <label for="name">Participant name</label>
-            <input
-              type="text"
-              id="name"
-              placeholder="Enter name"
-              autocomplete="off"
-              required
-            >
+            <input id="name" type="text" placeholder="Enter name" required>
           </div>
 
           <div class="field">
@@ -89,12 +76,7 @@
 
           <div class="field" id="mateWrap" hidden>
             <label for="mate">Teammate name</label>
-            <input
-              type="text"
-              id="mate"
-              placeholder="Enter teammate name"
-              autocomplete="off"
-            >
+            <input id="mate" type="text" placeholder="Enter teammate name">
           </div>
 
           <button class="btn btn-primary add-button" type="submit">
@@ -103,50 +85,45 @@
         </form>
       </div>
 
-      <!-- Collapsible participant list -->
-      <details class="participant-dropdown" id="participantDropdown">
-        <summary>
-          <span>Participant list</span>
-          <span class="dropdown-arrow" aria-hidden="true"></span>
-        </summary>
-
-        <div class="participant-dropdown-content">
-
-          <div class="participant-search">
-            <input
-              type="search"
-              id="participantSearch"
-              placeholder="Search participant name..."
-              autocomplete="off"
-            >
-
-            <button class="btn btn-primary" type="button" id="searchParticipants">
-              Search
-            </button>
-
-            <button class="btn" type="button" id="clearParticipantSearch">
-              Clear
-            </button>
+      <!-- Always-visible participant list -->
+      <div class="participant-management">
+        <div class="participant-list-heading">
+          <div>
+            <h3>Participant list</h3>
+            <p>Select two solo participants to make them a duo.</p>
           </div>
-
-          <div class="participant-list empty" id="list">
-            <span class="empty-icon">☷</span>
-            <b>No participants yet</b>
-            <small>Upload a file or add participants above.</small>
-          </div>
-
-          <div class="manage-duos">
-            <div>
-              <h4>Manage duos</h4>
-              <p>Select two solo participants to pair them together.</p>
-            </div>
-
-            <button class="btn btn-primary" type="button" id="pairSelected" disabled>
-              Make duo (0 selected)
-            </button>
-          </div>
+          <button class="btn btn-danger" type="button" id="clear">
+            Clear all
+          </button>
         </div>
-      </details>
+
+        <div class="participant-search">
+          <input
+            id="participantSearch"
+            type="search"
+            placeholder="Search participant name..."
+          >
+          <button class="btn" type="button" id="clearParticipantSearch">
+            Clear search
+          </button>
+        </div>
+
+        <div class="participant-list empty" id="list">
+          <span class="empty-icon">☷</span>
+          <b>No participants yet</b>
+          <small>Upload a file or add participants above.</small>
+        </div>
+
+        <div class="manage-duos">
+          <div>
+            <h4>Manage duos</h4>
+            <p>Select exactly two solo participants to pair them together.</p>
+          </div>
+          <button class="btn btn-primary" type="button" id="pairSelected" disabled>
+            Make duo (0 selected)
+          </button>
+        </div>
+      </div>
     </section>
 
     <!-- 02 TEAM SETTINGS -->
@@ -218,25 +195,15 @@
       <div class="team-grid" id="teamGrid"></div>
 
       <div class="results-footer">
-        <button class="btn" type="button" id="again">
-          ↻ Randomize again
-        </button>
-
-        <button class="btn btn-danger" type="button" id="reset">
-          Reset results
-        </button>
+        <button class="btn" type="button" id="again">↻ Randomize again</button>
+        <button class="btn btn-danger" type="button" id="reset">Reset results</button>
       </div>
     </section>
 
-    <footer>
-      Participant data stays in this browser session.
-    </footer>
-
+    <footer>Participant data stays in this browser session.</footer>
   </main>
 
-  <!-- SheetJS: Excel import and export -->
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-
   <script src="script.js"></script>
 </body>
 </html>
