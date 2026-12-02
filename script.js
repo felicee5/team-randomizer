@@ -63,6 +63,8 @@ function clearResults() {
   el.results.hidden = true;
 }
 
+/* Render participant list */
+
 function render() {
   el.count.textContent =
     count() + (count() === 1 ? ' person' : ' people');
@@ -74,6 +76,7 @@ function render() {
       <b>No participants yet</b>
       <small>Upload a file or add participants above.</small>
     `;
+
     save();
     return;
   }
@@ -88,15 +91,18 @@ function render() {
           ${u.members.length === 2 ? 'DUO' : 'SOLO'}
         </span>
       </div>
+
       <div class="row-actions">
-        <button data-edit="${i}">Edit</button>
-        <button data-remove="${i}">Remove</button>
+        <button data-edit="${i}" type="button">Edit</button>
+        <button data-remove="${i}" type="button">Remove</button>
       </div>
     </div>
   `).join('');
 
   save();
 }
+
+/* Add participants */
 
 function add(members) {
   members = members.map(clean).filter(Boolean);
@@ -127,6 +133,8 @@ function add(members) {
   return '';
 }
 
+/* Edit participants */
+
 function edit(i) {
   const old = units[i];
 
@@ -155,6 +163,7 @@ function edit(i) {
   }
 
   units[i].members = next;
+
   clearResults();
   render();
 }
@@ -167,6 +176,7 @@ el.file.onchange = e => {
   if (e.target.files[0]) {
     readFile(e.target.files[0]);
   }
+
   e.target.value = '';
 };
 
@@ -265,7 +275,6 @@ function findColumn(headers, rows, type) {
 
     if (type === 'name') {
       // Only recognise genuine participant-name headings.
-      // Do not match arbitrary form questions containing "name".
       if (h === 'fullname') score = 100;
       else if (h === 'participantname') score = 95;
       else if (h === 'nameofparticipant') score = 90;
@@ -345,9 +354,7 @@ function readFile(file) {
       const headers = Object.keys(rows[0]);
 
       const nameColumn = findColumn(headers, rows, 'name');
-
       const typeColumn = findColumn(headers, rows, 'type');
-
       const mateColumn = findColumn(headers, rows, 'mate');
 
       if (nameColumn < 0) {
@@ -373,6 +380,8 @@ function readFile(file) {
 
         if (!name) continue;
 
+        // Detect duo registrations without treating a generic
+        // "Yes" answer as a duo.
         const isDuo =
           /\bduo\b|\bpair\b|\bpaired\b|\bdouble\b/.test(type) ||
           type.includes('双人') ||
@@ -389,8 +398,7 @@ function readFile(file) {
           .sort()
           .join('::');
 
-        // Ignore a repeated duo registration, even if the
-        // two participants appear in reversed order.
+        // Ignore repeated duo registrations, including reversed pairs.
         if (seenPairs.has(signature)) continue;
 
         if (members.some(n => seenPeople.has(key(n)))) {
@@ -417,7 +425,9 @@ function readFile(file) {
       }
 
       if (!imported.length) {
-        throw Error('No participant names found. Check that the name column contains data.');
+        throw Error(
+          'No participant names found. Check that the name column contains data.'
+        );
       }
 
       const existing = new Set(
@@ -738,6 +748,7 @@ function renderTeams() {
           <b>${team.name}</b>
           <span>${total} ${total === 1 ? 'person' : 'people'}</span>
         </header>
+
         <div class="team-members">
           ${team.units.map(unit =>
             unit.members.map((name, i) => `
