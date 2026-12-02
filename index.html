@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f6f8">
+  <title>TeamShuffle — Random Team Generator</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+</head>
+<body>
+<main class="app">
+  <header>
+    <a class="brand" href="#"><span class="logo">T</span>TeamShuffle</a>
+    <span class="overline">RANDOM TEAM GENERATOR</span>
+  </header>
+
+  <section class="intro">
+    <p class="eyebrow">SIMPLE · FAIR · RANDOM</p>
+    <h1>Make teams in seconds.</h1>
+    <p>Import participants, keep duos together, and generate balanced teams.</p>
+  </section>
+
+  <section class="panel">
+    <div class="heading">
+      <div><i>01</i><h2>Participants</h2></div>
+      <span id="count" class="pill">0 people</span>
+    </div>
+
+    <div id="drop" class="drop">
+      <div class="upload-icon">↥</div>
+      <div class="drop-copy">
+        <b>Import an Excel file</b>
+        <small>Drag and drop or choose a .xlsx, .xls or .csv file</small>
+      </div>
+      <button id="choose" class="btn outline" type="button">Choose file</button>
+      <input id="file" type="file" accept=".xlsx,.xls,.csv" hidden>
+    </div>
+
+    <div class="meta">
+      <span id="fileStatus">No file imported</span>
+      <button id="template" class="link" type="button">Download Excel template</button>
+    </div>
+    <div id="importMsg" class="message" aria-live="polite"></div>
+
+    <div class="manual">
+      <div class="subhead">
+        <h3>Add participants manually</h3>
+        <small>With or without Excel</small>
+      </div>
+
+      <form id="addForm" class="form">
+        <label>
+          Name
+          <input id="name" required placeholder="Participant name">
+        </label>
+        <label>
+          Registration
+          <select id="kind">
+            <option value="solo">Solo</option>
+            <option value="duo">Duo</option>
+          </select>
+        </label>
+        <label id="mateWrap" hidden>
+          Teammate
+          <input id="mate" placeholder="Teammate name">
+        </label>
+        <button class="btn primary" type="submit">Add</button>
+      </form>
+
+      <small class="hint">For duos, enter both names. They will always be assigned to the same team.</small>
+    </div>
+
+    <div class="listbar">
+      <b>Participant list</b>
+      <button id="clear" class="link" type="button">Clear all</button>
+    </div>
+
+    <div id="list" class="participant-list empty">
+      <span class="empty-icon">☷</span>
+      <b>No participants yet</b>
+      <small>Upload a file or add participants above.</small>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="heading">
+      <div><i>02</i><h2>Team settings</h2></div>
+    </div>
+
+    <div class="settings">
+      <label>
+        I want to set
+        <select id="mode">
+          <option value="teams">Number of teams</option>
+          <option value="size">Target team size</option>
+        </select>
+      </label>
+      <label>
+        <span id="valueLabel">Number of teams</span>
+        <input id="value" type="number" min="1" max="100" value="8">
+      </label>
+    </div>
+
+    <div class="note" id="explain">
+      Participants will be distributed across 8 teams, as evenly as possible.
+    </div>
+
+    <div class="toggle-row">
+      <div>
+        <b>Keep duos together</b>
+        <small>Paired participants are treated as one unit.</small>
+      </div>
+      <label class="switch">
+        <input id="keep" type="checkbox" checked>
+        <span></span>
+      </label>
+    </div>
+
+    <label class="max-label">
+      Maximum team size <small>(optional)</small>
+      <input id="max" type="number" min="1" placeholder="No maximum">
+      <small class="hint">The generator will warn you if the selected settings cannot fit everyone.</small>
+    </label>
+
+    <button id="generate" class="btn primary generate" type="button">✦ Generate teams</button>
+    <div id="generateMsg" class="message" aria-live="polite"></div>
+  </section>
+
+  <section id="results" class="panel" hidden>
+    <div class="heading result-head">
+      <div>
+        <div class="titleline"><i>03</i><h2>Your teams</h2></div>
+        <p id="summary" class="muted"></p>
+      </div>
+      <div class="actions">
+        <button id="copy" class="btn outline" type="button">Copy</button>
+        <button id="export" class="btn primary" type="button">Export Excel</button>
+      </div>
+    </div>
+
+    <div id="teamGrid" class="team-grid"></div>
+
+    <div class="result-footer">
+      <button id="again" class="btn outline" type="button">↻ Randomize again</button>
+      <button id="reset" class="link danger" type="button">Reset results</button>
+    </div>
+  </section>
+
+  <footer>
+    <b>TeamShuffle</b>
+    <span>Participant data stays in this browser session.</span>
+  </footer>
+</main>
+
+<script src="script.js"></script>
+</body>
+</html>
