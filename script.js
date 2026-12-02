@@ -1,4 +1,3 @@
-
 /* =========================================
    TEAMSHUFFLE
 ========================================= */
@@ -431,7 +430,7 @@ el.drop.addEventListener('drop', event => {
 });
 
 /* =========================================
-   EXCEL COLUMN DETECTION
+   EXCEL COLUMN DETECTION — MICRODOT FORMS
 ========================================= */
 
 function headerKey(value) {
@@ -442,97 +441,75 @@ function headerKey(value) {
     .replace(/[^a-z0-9]/g, '');
 }
 
-function identifyColumns(headers, rows) {
-  const normalized = headers.map(headerKey);
+function findHeaderRow(matrix) {
+  for (let i = 0; i < Math.min(matrix.length, 30); i++) {
+    const headers = matrix[i].map(clean);
+    const normalized = headers.map(headerKey);
 
-  function find(type) {
-    const candidates = [];
+    const nameColumns = [];
+    const mateColumns = [];
+    let typeIndex = -1;
 
     normalized.forEach((header, index) => {
-      let score = 0;
+      if (header === 'fullname') nameColumns.push(index);
 
-      if (type === 'name') {
-        if (header === 'fullname') score = 120;
-        else if (header === 'participantname') score = 110;
-        else if (header === 'nameofparticipant') score = 105;
-        else if (header === 'fullparticipantname') score = 105;
-        else if (header === 'name') score = 70;
-      }
+      if (header === 'teammatesfullname') mateColumns.push(index);
 
-      if (type === 'type') {
-        if (header === 'registrationtype') score = 120;
-        else if (header === 'registration') score = 100;
-        else if (header === 'entrytype') score = 100;
-        else if (header === 'soloduo') score = 100;
-      }
-
-      if (type === 'mate') {
-        if (header === 'teammatefullname') score = 120;
-        else if (header === 'teammate') score = 100;
-        else if (header === 'duopartner') score = 100;
-        else if (header === 'partnername') score = 95;
-        else if (header === 'partner') score = 80;
-      }
-
-      if (score) {
-        const populated = rows.filter(row => clean(row[index])).length;
-        candidates.push({ index, score, populated });
+      if (
+        header.includes('aresigningu') ||
+        header.includes('soloordu') ||
+        header.includes('registrationtype')
+      ) {
+        typeIndex = index;
       }
     });
 
-    candidates.sort((a, b) =>
-      b.score - a.score || b.populated - a.populated
-    );
-
-    return candidates[0] || null;
-  }
-
-  return {
-    name: find('name'),
-    type: find('type'),
-    mate: find('mate')
-  };
-}
-
-function findHeaderRow(matrix) {
-  let best = null;
-
-  for (let i = 0; i < Math.min(matrix.length, 30); i++) {
-    const headers = matrix[i].map(clean);
-    const columns = identifyColumns(headers, matrix.slice(i + 1));
-
-    if (!columns.name) continue;
-
-    let score = columns.name.score;
-    if (columns.type) score += 35;
-    if (columns.mate) score += 35;
-
-    if (!best || score > best.score) {
-      best = { rowIndex: i, headers, columns, score };
+    if (nameColumns.length && typeIndex >= 0) {
+      return {
+        rowIndex: i,
+        nameColumns,
+        mateColumns,
+        typeIndex
+      };
     }
   }
 
-  return best;
+  return null;
 }
 
 function isDuoValue(value) {
-  const v = String(value || '').trim().toLowerCase();
+  const v = String(value || '').toLowerCase();
 
-  return [
-    'duo', 'pair', 'paired', 'double', '2', '双人', '两人'
-  ].some(term => v === term || (term.length > 2 && v.includes(term)));
+  return (
+    v.includes('duo') ||
+    v.includes('双人') ||
+    v.includes('pair')
+  );
+}
+
+function firstNonEmpty(row, indexes) {
+  for (const index of indexes) {
+    const value = clean(row[index]);
+    if (value) return value;
+  }
+
+  return '';
 }
 
 function readFile(file) {
   if (!window.XLSX) {
-    msg(el.importMsg, 'Excel reader did not load. Check your internet connection and refresh.', 'error');
+    msg(
+      el.importMsg,
+      'Excel reader did not load. Check your internet connection and refresh.',
+      'error'
+    );
     return;
   }
 
   const extension = file.name.split('.').pop().toLowerCase();
 
   if (!['xlsx', 'xls', 'csv'].includes(extension)) {
-    msg(el.importMsg, 'Please choose an .xlsx, .xls or .csv file.', 'error');
+    msg(el.importMsg, 'Please choose an Excel or CSV file.', 'error');
     return;
   }
 
@@ -540,9 +517,10 @@ function readFile(file) {
 
   reader.onload = event => {
     try {
-      const workbook = XLSX.read(new Uint8Array(event.target.result), {
-        type: 'array'
-      });
+      const workbook = XLSX.read(
+        new Uint8Array(event.target.result),
+        { type: 'array' }
+      );
 
       const sheet = workbook.Sheets[workbook.SheetNames[0]];
 
@@ -555,13 +533,17 @@ function readFile(file) {
       const header = findHeaderRow(matrix);
 
       if (!header) {
-        throw new Error('Could not identify a participant name column. Please check the Excel headings.');
+        throw new Error(
+          'Could not identify the Microdot Forms participant columns.'
+        );
       }
 
-      const { rowIndex, headers, columns } = header;
-      const nameIndex = columns.name.index;
-      const typeIndex = columns.type?.index ?? -1;
-      const mateIndex = columns.mate?.index ?? -1;
+      const {
+        rowIndex,
+        nameColumns,
+        mateColumns,
+        typeIndex
+      } = header;
 
       const imported = [];
       const seenPeople = new Map();
@@ -569,53 +551,83 @@ function readFile(file) {
 
       for (let i = rowIndex + 1; i < matrix.length; i++) {
         const row = matrix[i];
-        const name = clean(row[nameIndex]);
+
+        // The participant can be in either Full Name column.
+        const name = firstNonEmpty(row, nameColumns);
 
         if (!name) continue;
 
-        const mate = mateIndex >= 0 ? clean(row[mateIndex]) : '';
-        const type = typeIndex >= 0 ? row[typeIndex] : '';
-        const duo = isDuoValue(type);
+        const registration = clean(row[typeIndex]);
+        const isDuo = isDuoValue(registration);
 
-        if (duo && !mate) {
-          throw new Error(`The duo registration for "${name}" has no teammate name.`);
+        // The teammate can also be in either teammate-name column.
+        const mate = firstNonEmpty(row, mateColumns);
+
+        if (isDuo && !mate) {
+          throw new Error(
+            `Duo registration for "${name}" has no teammate name.`
+          );
         }
 
-        const members = duo && mate ? [name, mate] : [name];
+        const members = isDuo ? [name, mate] : [name];
 
         if (members.length === 2 && key(name) === key(mate)) {
-          throw new Error(`"${name}" cannot be paired with themselves.`);
+          throw new Error(
+            `"${name}" cannot be paired with themselves.`
+          );
         }
 
-        const signature = members.map(key).sort().join('::');
+        // Treat A + B and B + A as the same duo.
+        const signature = members
+          .map(key)
+          .sort()
+          .join('::');
 
         if (seenPairs.has(signature)) continue;
 
         for (const member of members) {
-          if (seenPeople.has(key(member))) {
-            throw new Error(`"${member}" appears in more than one registration. Please check for duplicate entries.`);
+          const normalized = key(member);
+
+          if (seenPeople.has(normalized)) {
+            throw new Error(
+              `"${member}" appears in more than one registration. Please check for duplicates.`
+            );
           }
         }
 
         seenPairs.add(signature);
-        members.forEach(member => seenPeople.set(key(member), signature));
 
-        imported.push({ id: makeId(), members });
+        members.forEach(member => {
+          seenPeople.set(key(member), signature);
+        });
+
+        imported.push({
+          id: makeId(),
+          members
+        });
       }
 
       if (!imported.length) {
-        throw new Error('No participant names were found below the detected header row.');
+        throw new Error('No participant names were found in the spreadsheet.');
       }
 
-      const existing = new Set(units.flatMap(unit => unit.members.map(key)));
-      const duplicate = imported.flatMap(unit => unit.members)
+      // Check for names already in the website.
+      const existing = new Set(
+        units.flatMap(unit => unit.members.map(key))
+      );
+
+      const duplicate = imported
+        .flatMap(unit => unit.members)
         .find(name => existing.has(key(name)));
 
       if (duplicate) {
-        throw new Error(`"${duplicate}" is already in the participant list. Clear the list before importing this file.`);
+        throw new Error(
+          `"${duplicate}" is already in the participant list. Clear the list before importing again.`
+        );
       }
 
       units.push(...imported);
+
       fileName = file.name;
       el.fileStatus.textContent = 'Imported: ' + file.name;
 
@@ -623,15 +635,29 @@ function readFile(file) {
       clearResults();
       render();
 
-      const people = imported.reduce((sum, unit) => sum + unit.members.length, 0);
+      const people = imported.reduce(
+        (sum, unit) => sum + unit.members.length,
+        0
+      );
 
-      msg(el.importMsg,
-        `Successfully imported ${people} participants from ${imported.length} registrations.`,
+      const duos = imported.filter(
+        unit => unit.members.length === 2
+      ).length;
+
+      const solos = imported.length - duos;
+
+      msg(
+        el.importMsg,
+        `Imported ${people} participants successfully: ${solos} solo registrations and ${duos} duos.`,
         'success'
       );
 
     } catch (error) {
-      msg(el.importMsg, error.message || 'Could not import this file.', 'error');
+      msg(
+        el.importMsg,
+        error.message || 'Could not import this file.',
+        'error'
+      );
     }
   };
 
@@ -767,69 +793,119 @@ function allocate(source, teamCount, maxSize) {
   return best;
 }
 
+
 function generate() {
   hide(el.generateMsg);
 
-  const total = count();
-  const value = Number(el.value.value);
+  try {
+    const total = count();
+    const value = Number(el.value.value);
 
-  if (!total) {
-    msg(el.generateMsg, 'Add or import participants first.', 'error');
-    return;
-  }
+    if (!total) {
+      msg(el.generateMsg, 'Add or import participants first.', 'error');
+      return;
+    }
 
-  if (!Number.isInteger(value) || value < 1) {
-    msg(el.generateMsg, 'Enter a valid whole number.', 'error');
-    return;
-  }
+    if (!Number.isInteger(value) || value < 1) {
+      msg(el.generateMsg, 'Enter a valid whole number.', 'error');
+      return;
+    }
 
-  const source = el.keep.checked
-    ? units.map(unit => ({ id: unit.id, members: unit.members.slice() }))
-    : units.flatMap(unit =>
-        unit.members.map(name => ({ id: makeId(), members: [name] }))
+    const source = el.keep.checked
+      ? units.map(unit => ({
+          id: unit.id,
+          members: unit.members.slice()
+        }))
+      : units.flatMap(unit =>
+          unit.members.map(name => ({
+            id: makeId(),
+            members: [name]
+          }))
+        );
+
+    const teamCount = el.mode.value === 'teams'
+      ? value
+      : Math.ceil(total / value);
+
+    const maxSize = el.max.value.trim()
+      ? Number(el.max.value)
+      : null;
+
+    if (teamCount < 1 || teamCount > total) {
+      msg(
+        el.generateMsg,
+        'Choose a valid number of teams. It cannot exceed the number of participants.',
+        'error'
       );
+      return;
+    }
 
-  const teamCount = el.mode.value === 'teams'
-    ? value
-    : Math.ceil(total / value);
+    if (
+      maxSize !== null &&
+      (!Number.isInteger(maxSize) || maxSize < 1)
+    ) {
+      msg(
+        el.generateMsg,
+        'Maximum team size must be a positive whole number.',
+        'error'
+      );
+      return;
+    }
 
-  const maxSize = el.max.value.trim() ? Number(el.max.value) : null;
+    if (
+      maxSize !== null &&
+      source.some(unit => unit.members.length > maxSize)
+    ) {
+      msg(
+        el.generateMsg,
+        'A duo is larger than the maximum team size. Increase the maximum or split the duo.',
+        'error'
+      );
+      return;
+    }
 
-  if (teamCount > total) {
-    msg(el.generateMsg, 'You cannot create more teams than participants.', 'error');
-    return;
+    if (maxSize !== null && teamCount * maxSize < total) {
+      msg(
+        el.generateMsg,
+        'There are not enough available places. Increase the number of teams or maximum team size.',
+        'error'
+      );
+      return;
+    }
+
+    const result = allocate(source, teamCount, maxSize);
+
+    if (!result) {
+      msg(
+        el.generateMsg,
+        'Unable to create teams with these settings. Please adjust your team settings.',
+        'error'
+      );
+      return;
+    }
+
+    teams = result.map((team, index) => ({
+      name: 'Team ' + (index + 1),
+      units: shuffle(team)
+    }));
+
+    renderTeams();
+    el.results.hidden = false;
+
+    el.results.scrollIntoView({
+      behavior: 'smooth',
+      block: 'start'
+    });
+
+  } catch (error) {
+    console.error('Team generation error:', error);
+
+    msg(
+      el.generateMsg,
+      'Something went wrong while generating teams: ' + error.message,
+      'error'
+    );
   }
-
-  if (maxSize !== null && (!Number.isInteger(maxSize) || maxSize < 1)) {
-    msg(el.generateMsg, 'Maximum team size must be a positive whole number.', 'error');
-    return;
-  }
-
-  if (maxSize !== null && source.some(unit => unit.members.length > maxSize)) {
-    msg(el.generateMsg, 'A duo is larger than the maximum team size. Increase the maximum or split the duo.', 'error');
-    return;
-  }
-
-  if (maxSize !== null && teamCount * maxSize < total) {
-    msg(el.generateMsg, 'Your settings do not provide enough places for everyone. Increase the number of teams or maximum team size.', 'error');
-    return;
-  }
-
-  const result = allocate(source, teamCount, maxSize);
-
-  if (!result) {
-    msg(el.generateMsg, 'These settings cannot accommodate everyone. Try changing the team settings.', 'error');
-    return;
-  }
-
-  teams = result.map((team, index) => ({
-    name: 'Team ' + (index + 1),
-    units: shuffle(team)
-  }));
-
-  renderTeams();
-  el.results.hidden = false;
-  el.results.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 $('generate').addEventListener('click', generate);
