@@ -754,9 +754,14 @@ function shuffle(array) {
 }
 
 function sizesOf(result) {
-  return result.map(team =>
-    team.reduce((sum, unit) => sum + unit.members.length, 0)
-  );
+  return result.map(team => {
+    const units = Array.isArray(team) ? team : team.units;
+
+    return units.reduce(
+      (sum, unit) => sum + unit.members.length,
+      0
+    );
+  });
 }
 
 function allocationScore(result) {
