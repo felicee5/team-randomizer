@@ -65,6 +65,7 @@ function clearResults() {
 
 /* Render participant list */
 
+
 function render() {
   el.count.textContent =
     count() + (count() === 1 ? ' person' : ' people');
@@ -77,9 +78,48 @@ function render() {
       <small>Upload a file or add participants above.</small>
     `;
 
+    updatePairButton();
     save();
     return;
   }
+
+  el.list.className = 'participant-list';
+
+  el.list.innerHTML = units.map((u, i) => `
+    <div class="person-row">
+      <div class="names">
+        ${u.members.length === 1
+          ? `<input type="checkbox" class="pair-select" value="${i}" aria-label="Select ${esc(u.members[0])}">`
+          : ''}
+        <span>${esc(u.members.join(' + '))}</span>
+        <span class="tag ${u.members.length === 2 ? '' : 'solo'}">
+          ${u.members.length === 2 ? 'DUO' : 'SOLO'}
+        </span>
+      </div>
+
+      <div class="row-actions">
+        ${u.members.length === 2
+          ? `<button data-split="${i}" type="button">Split duo</button>`
+          : ''}
+        <button data-edit="${i}" type="button">Edit</button>
+        <button data-remove="${i}" type="button">Remove</button>
+      </div>
+    </div>
+  `).join('');
+
+  updatePairButton();
+  save();
+}
+
+function updatePairButton() {
+  const button = $('pairSelected');
+  if (!button) return;
+
+  const selected = document.querySelectorAll('.pair-select:checked').length;
+
+  button.textContent = `Make duo (${selected} selected)`;
+  button.disabled = selected !== 2;
+}
 
   el.list.className = 'participant-list';
 
@@ -246,6 +286,7 @@ $('clear').onclick = () => {
 el.list.onclick = e => {
   const remove = e.target.closest('[data-remove]');
   const editButton = e.target.closest('[data-edit]');
+  const split = e.target.closest('[data-split]');
 
   if (remove) {
     units.splice(Number(remove.dataset.remove), 1);
@@ -256,6 +297,63 @@ el.list.onclick = e => {
   if (editButton) {
     edit(Number(editButton.dataset.edit));
   }
+
+  if (split) {
+    const index = Number(split.dataset.split);
+    const duo = units[index];
+
+    if (duo && duo.members.length === 2) {
+      units.splice(index, 1,
+        { id: Date.now() + '-a', members: [duo.members[0]] },
+        { id: Date.now() + '-b', members: [duo.members[1]] }
+      );
+
+      clearResults();
+      render();
+    }
+  }
+
+  if (e.target.classList.contains('pair-select')) {
+    updatePairButton();
+  }
+};
+
+/* Pair two selected solo participants */
+
+$('pairSelected').onclick = () => {
+  const selected = [
+    ...document.querySelectorAll('.pair-select:checked')
+  ].map(input => Number(input.value));
+
+  if (selected.length !== 2) return;
+
+  const [first, second] = selected.sort((a, b) => a - b);
+
+  const person1 = units[first];
+  const person2 = units[second];
+
+  if (
+    !person1 || !person2 ||
+    person1.members.length !== 1 ||
+    person2.members.length !== 1
+  ) {
+    return;
+  }
+
+  const duo = {
+    id: Date.now() + '-duo',
+    members: [
+      person1.members[0],
+      person2.members[0]
+    ]
+  };
+
+  // Replace the two solo registrations with one duo.
+  units.splice(second, 1);
+  units.splice(first, 1, duo);
+
+  clearResults();
+  render();
 };
 
 /* Excel column detection */
