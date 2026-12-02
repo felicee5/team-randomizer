@@ -248,7 +248,6 @@ el.list.onclick = e => {
   }
 };
 
-
 /* Excel column detection */
 
 function headerKey(s) {
@@ -260,57 +259,55 @@ function headerKey(s) {
 }
 
 function findColumn(headers, rows, type) {
-  const rules = {
-    name: [
-      'fullname',
-      'participantname',
-      'participant',
-      'name'
-    ],
-    type: [
-      'registrationtype',
-      'registration',
-      'soloduo',
-      'entrytype',
-      'type'
-    ],
-    mate: [
-      'teammatefullname',
-      'teammate',
-      'duopartner',
-      'partnername',
-      'partner'
-    ]
-  };
+  const candidates = headers.map((header, index) => {
+    const h = headerKey(header);
+    let score = 0;
 
-  const candidates = headers
-    .map((header, index) => {
-      const h = headerKey(header);
-      let score = 0;
+    if (type === 'name') {
+      // Only recognise genuine participant-name headings.
+      // Do not match arbitrary form questions containing "name".
+      if (h === 'fullname') score = 100;
+      else if (h === 'participantname') score = 95;
+      else if (h === 'nameofparticipant') score = 90;
+      else if (h === 'fullparticipantname') score = 90;
+      else if (h === 'name') score = 70;
+    }
 
-      for (const alias of rules[type]) {
-        if (h === alias) {
-          score = Math.max(score, alias.length + 100);
-        } else if (h.includes(alias)) {
-          score = Math.max(score, alias.length + 50);
-        }
-      }
+    if (type === 'type') {
+      if (h === 'registrationtype') score = 100;
+      else if (h === 'registration') score = 90;
+      else if (h === 'entrytype') score = 90;
+      else if (h === 'soloduo') score = 85;
+      else if (h.includes('solooraduo')) score = 100;
+    }
 
-      if (!score) return null;
+    if (type === 'mate') {
+      if (h === 'teammatefullname') score = 100;
+      else if (
+        h.startsWith('teammate') &&
+        h.endsWith('fullname')
+      ) score = 95;
+      else if (h === 'teammate') score = 85;
+      else if (h === 'duopartner') score = 90;
+      else if (h === 'partnername') score = 85;
+      else if (h === 'partner') score = 75;
+    }
 
-      const populated = rows.filter(row =>
-        clean(row[header])
-      ).length;
+    if (!score) return null;
 
-      return { index, score, populated };
-    })
-    .filter(Boolean);
+    const populated = rows.filter(row =>
+      clean(row[header])
+    ).length;
+
+    return { index, score, populated };
+  }).filter(Boolean);
 
   if (!candidates.length) return -1;
 
-  // Prefer populated columns, then the strongest heading match.
+  // Heading accuracy comes first.
+  // Populated cells only break ties between equally good headings.
   candidates.sort((a, b) =>
-    b.populated - a.populated || b.score - a.score
+    b.score - a.score || b.populated - a.populated
   );
 
   return candidates[0].index;
@@ -377,7 +374,8 @@ function readFile(file) {
         if (!name) continue;
 
         const isDuo =
-          /\bduo\b|\bpair\b|\bpaired\b|\bdouble\b|\byes\b/.test(type) ||
+          /\bduo\b|\bpair\b|\bpaired\b|\bdouble\b/.test(type) ||
+          type.includes('双人') ||
           type === '2' ||
           !!mate;
 
