@@ -526,6 +526,7 @@ button:disabled {
   gap: 10px;
   min-width: 0;
   padding: 12px 10px;
+  background: #F7F3EA;
   border-bottom: 1px solid #EAE6DD;
   overflow-wrap: anywhere;
 }
@@ -537,7 +538,7 @@ button:disabled {
 /* Both members of every duo share this background */
 
 .team-member.duo-member {
-  background: #FFFDF9;
+  background: #FFFFFF;
 }
 
 .team-member.duo-member:first-child {
