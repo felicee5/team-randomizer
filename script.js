@@ -45,10 +45,13 @@ const clean = value =>
 const key = value => clean(value).toLocaleLowerCase();
 
 // Only explicit Male/Female values are used for balancing.
+
 function normalizeGender(value) {
   const v = clean(value).toLowerCase();
-  if (['male', 'man', 'm', '男'].includes(v)) return 'Male';
-  if (['female', 'woman', 'f', '女'].includes(v)) return 'Female';
+
+  if (/^male\b|^man\b|^m\b|^男/.test(v)) return 'Male';
+  if (/^female\b|^woman\b|^f\b|^女/.test(v)) return 'Female';
+
   return '';
 }
 
@@ -464,6 +467,7 @@ function headerKey(value) {
     .replace(/[^a-z0-9]/g, '');
 }
 
+
 function findHeaderRow(matrix) {
   for (let i = 0; i < Math.min(matrix.length, 30); i++) {
     const headers = matrix[i].map(clean);
@@ -475,27 +479,36 @@ function findHeaderRow(matrix) {
     let typeIndex = -1;
 
     normalized.forEach((header, index) => {
-      if (header === 'fullname') nameColumns.push(index);
+      // Main participant name columns
+      if (header.includes('fullname') &&
+          !header.includes('teammate')) {
+        nameColumns.push(index);
+      }
 
+      // Teammate name columns
+      if (header.includes('teammatesfullname')) {
+        mateColumns.push(index);
+      }
+
+      // Gender columns
       if (
-        header === 'teammatesfullname' ||
-        header === 'teammate'
-      ) mateColumns.push(index);
-      if (header.includes('gender') || String(headers[index] || '').includes('性别')) {
+        header.includes('gender') ||
+        String(headers[index] || '').includes('性别')
+      ) {
         genderColumns.push(index);
       }
 
+      // Registration type column
       if (
-        header.includes('aresigningu') ||
-        header.includes('soloordu') ||
-        header.includes('registrationtype') ||
-        header === 'registration'
+        header.includes('signingup') ||
+        header.includes('soloorduo') ||
+        header.includes('registrationtype')
       ) {
         typeIndex = index;
       }
     });
 
-    if (nameColumns.length && typeIndex >= 0) {
+    if (nameColumns.length > 0 && typeIndex >= 0) {
       return {
         rowIndex: i,
         nameColumns,
