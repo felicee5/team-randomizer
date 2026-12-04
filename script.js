@@ -1007,12 +1007,12 @@ function renderTeams() {
                   <span class="team-member-name">${esc(name)}</span>
 
                   <span class="team-member-tags">
-                    ${genderLabel
-                      ? `<span class="gender-tag gender-${gender.toLowerCase()}">${genderLabel}</span>`
-                      : ''}
-
                     ${unit.members.length === 2 && index === 0
                       ? '<span class="duo-tag">DUO</span>'
+                      : ''}
+                  
+                    ${genderLabel
+                      ? `<span class="gender-tag gender-${gender.toLowerCase()}">${genderLabel}</span>`
                       : ''}
                   </span>
                 </div>
