@@ -1,209 +1,210 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#FFFDF9">
-  <title>TeamShuffle | Team Randomizer</title>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f5f6f8">
+  <title>TeamShuffle — Random Team Generator</title>
   <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 </head>
+
 <body>
   <main class="app">
-
-    <header class="topbar">
-      <div class="brand">
-        <div class="brand-mark">T</div>
-        <h1>TeamShuffle</h1>
-      </div>
+    <header>
+      <a class="brand" href="#">
+        <span class="logo">T</span>TeamShuffle
+      </a>
+      <span class="overline">RANDOM TEAM GENERATOR</span>
     </header>
 
-    <!-- 01 PARTICIPANTS -->
-    <section class="section" id="participants">
-      <div class="section-heading">
-        <div class="heading-left">
-          <span class="step">01</span>
+    <section class="intro">
+      <p class="eyebrow">SIMPLE · FAIR · RANDOM</p>
+      <h1>Make teams in seconds.</h1>
+      <p>Import participants, keep duos together, and generate balanced teams.</p>
+    </section>
+
+    <section class="panel">
+      <div class="heading">
+        <div>
+          <i>01</i>
           <h2>Participants</h2>
         </div>
-        <span class="count-pill" id="count">0 people</span>
+        <span id="count" class="pill">0 people</span>
       </div>
 
-      <!-- Excel upload -->
-      <div class="upload-area" id="drop">
-        <div class="upload-info">
-          <div class="upload-icon">↑</div>
-          <div>
-            <h3>Import an Excel file</h3>
-            <p>Drag and drop or choose a .xlsx, .xls or .csv file</p>
-          </div>
+      <div id="drop" class="drop">
+        <div class="upload-icon">↥</div>
+        <div class="drop-copy">
+          <b>Import an Excel file</b>
+          <small>Drag and drop or choose a .xlsx, .xls or .csv file</small>
         </div>
-
-        <input type="file" id="file" accept=".xlsx,.xls,.csv" hidden>
-
-        <button class="btn" type="button" id="choose">
-          Choose file
-        </button>
+        <button id="choose" class="btn outline">Choose file</button>
+        <input id="file" type="file" accept=".xlsx,.xls,.csv" hidden>
       </div>
 
-      <div class="upload-bottom">
-        <span class="file-status" id="fileStatus">No file imported</span>
-        <button class="text-button" type="button" id="template">
-          Download Excel template
-        </button>
+      <div class="meta">
+        <span id="fileStatus">No file imported</span>
+        <button id="template" class="link">Download Excel template</button>
       </div>
 
-      <div class="message" id="importMsg" aria-live="polite"></div>
+      <div id="importMsg" class="message" aria-live="polite"></div>
 
-      <!-- Manual entry -->
-      <div class="manual-entry">
-        <div class="manual-heading">
+      <div class="manual">
+        <div class="subhead">
           <h3>Add participants manually</h3>
-          <p>Add one participant or register two people as a duo.</p>
+          <small>With or without Excel</small>
         </div>
 
-        <form class="add-form" id="addForm">
-          <div class="field">
-            <label for="name">Participant name</label>
-            <input id="name" type="text" placeholder="Enter name" required>
-          </div>
+        <form id="addForm" class="form">
+          <label>
+            Name
+            <input id="name" required placeholder="Participant name">
+          </label>
 
-          <div class="field">
-            <label for="kind">Registration</label>
+          <label>
+            Gender <small>(optional)</small>
+            <select id="gender">
+              <option value="">Not specified</option>
+              <option value="Male">Male</option>
+              <option value="Female">Female</option>
+            </select>
+          </label>
+
+          <label>
+            Registration
             <select id="kind">
               <option value="solo">Solo</option>
               <option value="duo">Duo</option>
             </select>
-          </div>
+          </label>
 
-          <div class="field" id="mateWrap" hidden>
-            <label for="mate">Teammate name</label>
-            <input id="mate" type="text" placeholder="Enter teammate name">
-          </div>
+          <label id="mateWrap" hidden>
+            Teammate
+            <input id="mate" placeholder="Teammate name">
+          </label>
 
-          <button class="btn btn-primary add-button" type="submit">
-            + Add participant
-          </button>
+          <label id="mateGenderWrap" hidden>
+            Teammate gender <small>(optional)</small>
+            <select id="mateGender">
+              <option value="">Not specified</option>
+              <option value="Male">Male</option>
+              <option value="Female">Female</option>
+            </select>
+          </label>
+
+          <button class="btn primary">Add</button>
         </form>
+
+        <small class="hint">
+          For duos, enter both names. They will always be assigned to the same team.
+        </small>
       </div>
 
-      <!-- Always-visible participant list -->
-      <div class="participant-management">
-        <div class="participant-list-heading">
-          <div>
-            <h3>Participant list</h3>
-            <p>Select two solo participants to make them a duo.</p>
-          </div>
-          <button class="btn btn-danger" type="button" id="clear">
-            Clear all
-          </button>
-        </div>
+      <div class="listbar">
+        <b>Participant list</b>
+        <button id="clear" class="link">Clear all</button>
+      </div>
 
-        <div class="participant-search">
-          <input
-            id="participantSearch"
-            type="search"
-            placeholder="Search participant name..."
-          >
-          <button class="btn" type="button" id="clearParticipantSearch">
-            Clear search
-          </button>
-        </div>
+      <div class="participant-tools">
+        <input id="participantSearch" type="search" placeholder="Search participants">
+        <button id="clearParticipantSearch" class="link" type="button">Clear search</button>
+        <button id="pairSelected" class="btn outline" type="button" disabled>
+          Make duo (0 selected)
+        </button>
+      </div>
 
-        <div class="participant-list empty" id="list">
-          <span class="empty-icon">☷</span>
-          <b>No participants yet</b>
-          <small>Upload a file or add participants above.</small>
-        </div>
-
-        <div class="manage-duos">
-          <div>
-            <h4>Manage duos</h4>
-            <p>Select exactly two solo participants to pair them together.</p>
-          </div>
-          <button class="btn btn-primary" type="button" id="pairSelected" disabled>
-            Make duo (0 selected)
-          </button>
-        </div>
+      <div id="list" class="participant-list empty">
+        <span class="empty-icon">☷</span>
+        <b>No participants yet</b>
+        <small>Upload a file or add participants above.</small>
       </div>
     </section>
 
-    <!-- 02 TEAM SETTINGS -->
-    <section class="section" id="settings">
-      <div class="section-heading">
-        <div class="heading-left">
-          <span class="step">02</span>
+    <section class="panel">
+      <div class="heading">
+        <div>
+          <i>02</i>
           <h2>Team settings</h2>
         </div>
       </div>
 
-      <div class="settings-grid">
-        <div class="field">
-          <label for="mode">Allocation method</label>
+      <div class="settings">
+        <label>
+          I want to set
           <select id="mode">
             <option value="teams">Number of teams</option>
             <option value="size">Target team size</option>
           </select>
-        </div>
+        </label>
 
-        <div class="field">
-          <label for="value" id="valueLabel">Number of teams</label>
-          <input type="number" id="value" min="1" value="2">
-        </div>
-
-        <div class="field">
-          <label for="max">Maximum team size (optional)</label>
-          <input type="number" id="max" min="1" placeholder="No limit">
-        </div>
+        <label>
+          <span id="valueLabel">Number of teams</span>
+          <input id="value" type="number" min="1" max="100" value="8">
+        </label>
       </div>
 
-      <p class="helper-text" id="explain">
-        Participants will be distributed across 2 teams, as evenly as possible.
-      </p>
+      <div class="note" id="explain">
+        Participants will be distributed across 8 teams, as evenly as possible.
+      </div>
 
-      <label class="toggle-row">
-        <input type="checkbox" id="keep" checked>
-        <span>Keep duo partners together</span>
+      <div class="toggle-row">
+        <div>
+          <b>Keep duos together</b>
+          <small>Paired participants are treated as one unit.</small>
+        </div>
+
+        <label class="switch">
+          <input id="keep" type="checkbox" checked>
+          <span></span>
+        </label>
+      </div>
+
+      <label class="max-label">
+        Maximum team size <small>(optional)</small>
+        <input id="max" type="number" min="1" placeholder="No maximum">
+        <small class="hint">
+          The generator will warn you if the selected settings cannot fit everyone.
+        </small>
       </label>
 
-      <div class="generate-area">
-        <button class="btn btn-primary generate-button" type="button" id="generate">
-          Randomize teams
-        </button>
-      </div>
+      <button id="generate" class="btn primary generate">
+        ✦ Generate teams
+      </button>
 
-      <div class="message" id="generateMsg" aria-live="polite"></div>
+      <div id="generateMsg" class="message" aria-live="polite"></div>
     </section>
 
-    <!-- 03 RESULTS -->
-    <section class="section" id="results" hidden>
-      <div class="results-heading">
-        <div class="results-title">
-          <span class="step">03</span>
-          <div>
+    <section id="results" class="panel" hidden>
+      <div class="heading result-head">
+        <div>
+          <div class="titleline">
+            <i>03</i>
             <h2>Your teams</h2>
-            <span class="summary" id="summary"></span>
           </div>
+          <p id="summary" class="muted"></p>
         </div>
 
-        <div class="results-actions">
-          <button class="btn" type="button" id="copy">Copy</button>
-          <button class="btn btn-primary" type="button" id="export">
-            Export Excel
-          </button>
+        <div class="actions">
+          <button id="copy" class="btn outline">Copy</button>
+          <button id="export" class="btn primary">Export Excel</button>
         </div>
       </div>
 
-      <div class="team-grid" id="teamGrid"></div>
+      <div id="teamGrid" class="team-grid"></div>
 
-      <div class="results-footer">
-        <button class="btn" type="button" id="again">↻ Randomize again</button>
-        <button class="btn btn-danger" type="button" id="reset">Reset results</button>
+      <div class="result-footer">
+        <button id="again" class="btn outline">↻ Randomize again</button>
+        <button id="reset" class="link danger">Reset results</button>
       </div>
     </section>
 
-    <footer>Participant data stays in this browser session.</footer>
+    <footer>
+      <b>TeamShuffle</b>
+      <span>Participant data stays in this browser session.</span>
+    </footer>
   </main>
 
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script src="script.js"></script>
 </body>
 </html>
