@@ -1099,11 +1099,11 @@ $('export').addEventListener('click', () => {
 
   teams.forEach(team => {
     team.units.forEach(unit => {
-      unit.members.forEach(name => {
+      unit.members.forEach((name, index) => {
         rows.push({
           Team: team.name,
           Name: name,
-          Gender: normalizeGender(unit.genders?.[unit.members.indexOf(name)]) || '',
+          Gender: normalizeGender(unit.genders?.[index]) || '',
           Registration: unit.members.length === 2 ? 'Duo' : 'Solo',
           'Duo Group': unit.members.length === 2
             ? unit.members.join(' + ')
