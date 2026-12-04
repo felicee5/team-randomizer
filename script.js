@@ -45,13 +45,10 @@ const clean = value =>
 const key = value => clean(value).toLocaleLowerCase();
 
 // Only explicit Male/Female values are used for balancing.
-
 function normalizeGender(value) {
   const v = clean(value).toLowerCase();
-
-  if (/^male\b|^man\b|^m\b|^男/.test(v)) return 'Male';
-  if (/^female\b|^woman\b|^f\b|^女/.test(v)) return 'Female';
-
+  if (['male', 'man', 'm', '男'].includes(v)) return 'Male';
+  if (['female', 'woman', 'f', '女'].includes(v)) return 'Female';
   return '';
 }
 
@@ -456,7 +453,8 @@ el.drop.addEventListener('drop', event => {
 });
 
 /* =========================================
-   EXCEL COLUMN DETECTION — MICROSOFT FORMS
+   ATTENDANCE EXCEL IMPORT
+   Imports ONLY participants marked Y/y.
 ========================================= */
 
 function headerKey(value) {
@@ -467,190 +465,114 @@ function headerKey(value) {
     .replace(/[^a-z0-9]/g, '');
 }
 
-// Detect the original Microsoft Forms registration spreadsheet.
-function findHeaderRow(matrix) {
-  for (let i = 0; i < Math.min(matrix.length, 30); i++) {
-    const headers = matrix[i].map(clean);
-    const normalized = headers.map(headerKey);
-
-    const nameColumns = [];
-    const mateColumns = [];
-    const genderColumns = [];
-    let typeIndex = -1;
-
-    normalized.forEach((header, index) => {
-      if (header === 'fullname') nameColumns.push(index);
-
-      if (header === 'teammatesfullname') {
-        mateColumns.push(index);
-      }
-
-      if (
-        header.includes('gender') ||
-        String(headers[index] || '').includes('性别')
-      ) {
-        genderColumns.push(index);
-      }
-
-      if (
-        header.includes('aresigningu') ||
-        header.includes('soloordu') ||
-        header.includes('registrationtype')
-      ) {
-        typeIndex = index;
-      }
-    });
-
-    if (nameColumns.length && typeIndex >= 0) {
-      return {
-        rowIndex: i,
-        nameColumns,
-        mateColumns,
-        genderColumns,
-        typeIndex
-      };
-    }
-  }
-
-  return null;
-}
-
-// Detect the attendance workbook using its column headers.
 function findAttendanceColumns(matrix) {
+  // First, detect columns by their header labels.
   for (let i = 0; i < Math.min(matrix.length, 10); i++) {
-    const headers = matrix[i].map(clean);
-    const normalized = headers.map(headerKey);
-    const find = predicate => normalized.findIndex(predicate);
+    const headers = matrix[i].map(headerKey);
+    const find = predicate => headers.findIndex(predicate);
 
     const columns = {
-      name: find(h => h === 'fullname'),
-      gender: find(h => h === 'gender'),
-      attendance: find(h =>
-        h.includes('attendance') && !h.includes('teammate')
-      ),
+      name: find(h => h === 'fullname' || h.includes('participantname')),
+      gender: find(h => h === 'gender' || h === 'participantgender'),
+      attendance: find(h => h.includes('attendance') && !h.includes('teammate')),
       registration: find(h =>
         h.includes('signingup') ||
         h.includes('soloorduo') ||
+        h.includes('soloduo') ||
         h.includes('registrationtype')
       ),
-      mateName: find(h => h.includes('teammatesfullname')),
-      mateGender: find(h => h.includes('teammategender')),
-      mateAttendance: find(h => h.includes('teammateattendance'))
+      mateName: find(h => h.includes('teammate') && h.includes('name')),
+      mateGender: find(h => h.includes('teammate') && h.includes('gender')),
+      mateAttendance: find(h => h.includes('teammate') && h.includes('attendance'))
     };
 
-    if (
-      columns.name >= 0 &&
-      columns.gender >= 0 &&
-      columns.attendance >= 0 &&
-      columns.registration >= 0 &&
-      columns.mateName >= 0 &&
-      columns.mateGender >= 0 &&
-      columns.mateAttendance >= 0
-    ) {
+    if (columns.name >= 0 && columns.gender >= 0 &&
+        columns.attendance >= 0 && columns.registration >= 0 &&
+        columns.mateName >= 0 && columns.mateGender >= 0 &&
+        columns.mateAttendance >= 0) {
       return { rowIndex: i, ...columns };
     }
   }
 
+  // Fallback for the official Lei Gale attendance template:
+  // A = name, D = gender, E = attendance, F = solo/duo,
+  // G = teammate name, J = teammate gender, K = teammate attendance.
+  const firstRow = (matrix[0] || []).map(headerKey);
+  const looksLikeLeiGaleTemplate =
+    firstRow[0]?.includes('fullname') &&
+    firstRow[3]?.includes('gender') &&
+    firstRow[4]?.includes('attendance') &&
+    firstRow[6]?.includes('teammate');
+
+  if (looksLikeLeiGaleTemplate) {
+    return {
+      rowIndex: 0,
+      name: 0,
+      gender: 3,
+      attendance: 4,
+      registration: 5,
+      mateName: 6,
+      mateGender: 9,
+      mateAttendance: 10
+    };
+  }
+
   return null;
 }
 
-// Only Y or y means present. Blank means absent.
 function isPresent(value) {
   return clean(value).toLowerCase() === 'y';
 }
 
-// Import only participants who are present.
+function isDuoValue(value) {
+  const v = String(value || '').toLowerCase();
+  return v.includes('duo') || v.includes('双人') || v.includes('pair');
+}
+
 function importAttendanceRows(matrix, columns) {
   const imported = [];
 
   for (let i = columns.rowIndex + 1; i < matrix.length; i++) {
     const row = matrix[i];
-
     const mainName = clean(row[columns.name]);
     const mateName = clean(row[columns.mateName]);
-
     const mainPresent = isPresent(row[columns.attendance]);
     const isDuo = isDuoValue(row[columns.registration]);
 
-    // Solo registration:
-    // Only column E is checked.
-    // Column K is ignored.
+    // Solo registration: only the main participant's attendance is checked.
     if (!isDuo) {
       if (mainName && mainPresent) {
         imported.push({
           id: makeId(),
           members: [mainName],
-          genders: [
-            normalizeGender(row[columns.gender])
-          ]
+          genders: [normalizeGender(row[columns.gender])]
         });
       }
-
       continue;
     }
 
-    // Duo registration:
-    // Check each member's attendance separately.
+    // Duo registration: check each person's attendance separately.
+    // If only one attends, import that person as a solo.
     const matePresent = isPresent(row[columns.mateAttendance]);
-
     const members = [];
     const genders = [];
 
     if (mainName && mainPresent) {
       members.push(mainName);
-      genders.push(
-        normalizeGender(row[columns.gender])
-      );
+      genders.push(normalizeGender(row[columns.gender]));
     }
 
     if (mateName && matePresent) {
       members.push(mateName);
-      genders.push(
-        normalizeGender(row[columns.mateGender])
-      );
+      genders.push(normalizeGender(row[columns.mateGender]));
     }
 
-    // Both present = duo.
-    // Only one present = that person becomes solo.
-    // Neither present = registration excluded.
-    if (members.length > 0) {
-      imported.push({
-        id: makeId(),
-        members,
-        genders
-      });
+    if (members.length) {
+      imported.push({ id: makeId(), members, genders });
     }
   }
 
   return imported;
-}
-
-function isDuoValue(value) {
-  const v = String(value || '').toLowerCase();
-
-  return (
-    v.includes('duo') ||
-    v.includes('双人') ||
-    v.includes('pair')
-  );
-}
-
-function firstNonEmpty(row, indexes) {
-  for (const index of indexes) {
-    const value = clean(row[index]);
-    if (value) return value;
-  }
-
-  return '';
-}
-
-function firstGender(row, indexes) {
-  for (const index of indexes) {
-    const gender = normalizeGender(row[index]);
-    if (gender) return gender;
-  }
-
-  return '';
 }
 
 function readFile(file) {
@@ -679,7 +601,12 @@ function readFile(file) {
         { type: 'array' }
       );
 
-      const sheet = workbook.Sheets[workbook.SheetNames[0]];
+      // Prefer the Attendance worksheet if the workbook contains one.
+      const sheetName = workbook.SheetNames.find(name =>
+        name.trim().toLowerCase() === 'attendance'
+      ) || workbook.SheetNames[0];
+
+      const sheet = workbook.Sheets[sheetName];
 
       const matrix = XLSX.utils.sheet_to_json(sheet, {
         header: 1,
@@ -688,122 +615,25 @@ function readFile(file) {
       });
 
       const attendanceColumns = findAttendanceColumns(matrix);
-      let imported;
 
-      if (attendanceColumns) {
-        // Attendance workbook: import only people marked Y/y.
-        imported = importAttendanceRows(
-          matrix,
-          attendanceColumns
+      // Do not fall back to Microsoft Forms or import names without attendance.
+      if (!attendanceColumns) {
+        throw new Error(
+          'This does not look like the Lei Gale attendance sheet. Please upload the attendance Excel template.'
         );
-      } else {
-        // Original Microsoft Forms registration workbook.
-        const header = findHeaderRow(matrix);
-
-        if (!header) {
-          throw new Error(
-            'Could not identify the participant columns. Please use the Microsoft Forms export or TeamShuffle attendance template.'
-          );
-        }
-
-        const {
-          rowIndex,
-          nameColumns,
-          mateColumns,
-          genderColumns,
-          typeIndex
-        } = header;
-
-        imported = [];
-
-        const seenPeople = new Map();
-        const seenPairs = new Set();
-
-        for (let i = rowIndex + 1; i < matrix.length; i++) {
-          const row = matrix[i];
-
-          const name = firstNonEmpty(row, nameColumns);
-          if (!name) continue;
-
-          const registration = clean(row[typeIndex]);
-          const isDuo = isDuoValue(registration);
-          const mate = firstNonEmpty(row, mateColumns);
-
-          if (isDuo && !mate) {
-            throw new Error(
-              `Duo registration for "${name}" has no teammate name.`
-            );
-          }
-
-          const members = isDuo
-            ? [name, mate]
-            : [name];
-
-          const mainGenderColumns = genderColumns.slice(0, 2);
-          const partnerGenderColumns = genderColumns.slice(2);
-
-          const genders = isDuo
-            ? [
-                firstGender(row, mainGenderColumns),
-                firstGender(row, partnerGenderColumns)
-              ]
-            : [
-                firstGender(row, mainGenderColumns)
-              ];
-
-          if (
-            members.length === 2 &&
-            key(name) === key(mate)
-          ) {
-            throw new Error(
-              `"${name}" cannot be paired with themselves.`
-            );
-          }
-
-          const signature = members
-            .map(key)
-            .sort()
-            .join('::');
-
-          if (seenPairs.has(signature)) continue;
-
-          for (const member of members) {
-            const normalized = key(member);
-
-            if (seenPeople.has(normalized)) {
-              throw new Error(
-                `"${member}" appears in more than one registration. Please check for duplicates.`
-              );
-            }
-          }
-
-          seenPairs.add(signature);
-
-          members.forEach(member =>
-            seenPeople.set(key(member), signature)
-          );
-
-          imported.push({
-            id: makeId(),
-            members,
-            genders
-          });
-        }
       }
+
+      const imported = importAttendanceRows(matrix, attendanceColumns);
 
       if (!imported.length) {
         throw new Error(
-          attendanceColumns
-            ? 'No participants marked Y/y were found in the attendance sheet.'
-            : 'No participant names were found in the spreadsheet.'
+          'No participants marked Y/y were found. Nothing was imported. Please enter Y for each participant who is present.'
         );
       }
 
       // Check for names already in the website.
       const existing = new Set(
-        units.flatMap(unit =>
-          unit.members.map(key)
-        )
+        units.flatMap(unit => unit.members.map(key))
       );
 
       const duplicate = imported
@@ -838,9 +668,7 @@ function readFile(file) {
 
       msg(
         el.importMsg,
-        attendanceColumns
-          ? `Imported ${people} present participants (Y/y only): ${solos} solo participants and ${duos} duos. Absent participants were excluded.`
-          : `Imported ${people} participants successfully: ${solos} solo registrations and ${duos} duos.`,
+        `Imported ${people} present participants (Y/y only): ${solos} solo participants and ${duos} duos. Participants without Y/y were excluded.`,
         'success'
       );
 
@@ -859,6 +687,7 @@ function readFile(file) {
 
   reader.readAsArrayBuffer(file);
 }
+
 
 /* =========================================
    EXCEL TEMPLATE
@@ -915,10 +744,10 @@ function shuffle(array) {
   return result;
 }
 
+// Handles both arrays of teams and rendered team objects.
 function sizesOf(result) {
   return result.map(team => {
     const teamUnits = Array.isArray(team) ? team : team.units;
-
     return teamUnits.reduce(
       (sum, unit) => sum + unit.members.length,
       0
@@ -1020,7 +849,6 @@ function allocate(source, teamCount, maxSize) {
 
   return best;
 }
-
 
 function generate() {
   hide(el.generateMsg);
