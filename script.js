@@ -994,14 +994,30 @@ function renderTeams() {
 
         <div class="team-members">
           ${team.units.map(unit =>
-            unit.members.map((name, index) => `
-              <div class="team-member ${unit.members.length === 2 ? 'duo-member' : ''}">
-                <span>${esc(name)}</span>
-                ${unit.members.length === 2 && index === 0
-                  ? '<span class="duo-tag">DUO</span>'
-                  : ''}
-              </div>
-            `).join('')
+            unit.members.map((name, index) => {
+              const gender = normalizeGender(unit.genders?.[index]);
+              const genderLabel = gender === 'Male'
+                ? 'M'
+                : gender === 'Female'
+                  ? 'F'
+                  : '';
+
+              return `
+                <div class="team-member ${unit.members.length === 2 ? 'duo-member' : ''}">
+                  <span class="team-member-name">${esc(name)}</span>
+
+                  <span class="team-member-tags">
+                    ${genderLabel
+                      ? `<span class="gender-tag gender-${gender.toLowerCase()}">${genderLabel}</span>`
+                      : ''}
+
+                    ${unit.members.length === 2 && index === 0
+                      ? '<span class="duo-tag">DUO</span>'
+                      : ''}
+                  </span>
+                </div>
+              `;
+            }).join('')
           ).join('')}
         </div>
       </article>
