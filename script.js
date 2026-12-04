@@ -490,7 +490,6 @@ function findHeaderRow(matrix) {
     let typeIndex = -1;
 
     normalized.forEach((header, index) => {
-      // Main participant names: Full Name // 姓名
       if (
         header.includes('fullname') &&
         !header.includes('teammate')
@@ -498,12 +497,13 @@ function findHeaderRow(matrix) {
         nameColumns.push(index);
       }
 
-      // Teammate names: Teammate's Full Name // 队友姓名
-      if (header.includes('teammatesfullname')) {
+      if (
+        header.includes('teammate') &&
+        header.includes('fullname')
+      ) {
         mateColumns.push(index);
       }
 
-      // All four gender columns
       if (
         header.includes('gender') ||
         headers[index].includes('性别')
@@ -511,20 +511,17 @@ function findHeaderRow(matrix) {
         genderColumns.push(index);
       }
 
-      // Registration type: solo or duo
       if (
         header.includes('signingup') ||
         (header.includes('solo') && header.includes('duo')) ||
-        headers[index].includes('个人') && headers[index].includes('双人')
+        (headers[index].includes('个人') &&
+         headers[index].includes('双人'))
       ) {
         typeIndex = index;
       }
     });
 
-    if (
-      nameColumns.length >= 1 &&
-      typeIndex >= 0
-    ) {
+    if (nameColumns.length > 0 && typeIndex >= 0) {
       return {
         rowIndex: i,
         nameColumns,
