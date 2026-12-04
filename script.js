@@ -467,7 +467,6 @@ function headerKey(value) {
     .replace(/[^a-z0-9]/g, '');
 }
 
-
 function findHeaderRow(matrix) {
   for (let i = 0; i < Math.min(matrix.length, 30); i++) {
     const headers = matrix[i].map(clean);
@@ -479,18 +478,17 @@ function findHeaderRow(matrix) {
     let typeIndex = -1;
 
     normalized.forEach((header, index) => {
-      // Main participant name columns
-      if (header.includes('fullname') &&
-          !header.includes('teammate')) {
+      if (
+        header.includes('fullname') &&
+        !header.includes('teammate')
+      ) {
         nameColumns.push(index);
       }
 
-      // Teammate name columns
       if (header.includes('teammatesfullname')) {
         mateColumns.push(index);
       }
 
-      // Gender columns
       if (
         header.includes('gender') ||
         String(headers[index] || '').includes('性别')
@@ -498,7 +496,6 @@ function findHeaderRow(matrix) {
         genderColumns.push(index);
       }
 
-      // Registration type column
       if (
         header.includes('signingup') ||
         header.includes('soloorduo') ||
