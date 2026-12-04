@@ -903,3 +903,55 @@ footer b {
     flex-direction: column;
   }
 }
+/* Gender labels in generated teams */
+
+.team-member-name {
+  min-width: 0;
+  flex: 1;
+}
+
+.team-member-tags {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 7px;
+  flex-shrink: 0;
+}
+
+.gender-tag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 25px;
+  height: 25px;
+  padding: 0 7px;
+  border-radius: 20px;
+  font-family: 'Manrope', sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.3px;
+}
+
+.gender-male {
+  background: #E7EEF0;
+  color: #526B75;
+}
+
+.gender-female {
+  background: #F2E8ED;
+  color: #8B6478;
+}
+
+.team-member .duo-tag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 25px;
+  padding: 0 11px;
+  border-radius: 20px;
+  font-family: 'Manrope', sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+}
