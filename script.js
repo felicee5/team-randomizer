@@ -18,8 +18,11 @@ const el = {
   count: $('count'),
   list: $('list'),
   name: $('name'),
+  gender: $('gender'),
   kind: $('kind'),
   mate: $('mate'),
+  mateGender: $('mateGender'),
+  mateGenderWrap: $('mateGenderWrap'),
   mateWrap: $('mateWrap'),
   form: $('addForm'),
   importMsg: $('importMsg'),
@@ -40,6 +43,14 @@ const clean = value =>
   String(value ?? '').trim().replace(/\s+/g, ' ');
 
 const key = value => clean(value).toLocaleLowerCase();
+
+// Only explicit Male/Female values are used for balancing.
+function normalizeGender(value) {
+  const v = clean(value).toLowerCase();
+  if (['male', 'man', 'm', '男'].includes(v)) return 'Male';
+  if (['female', 'woman', 'f', '女'].includes(v)) return 'Female';
+  return '';
+}
 
 const makeId = () =>
   'p-' + Date.now() + '-' + Math.random().toString(36).slice(2);
@@ -176,8 +187,9 @@ function render() {
    ADD PARTICIPANTS MANUALLY
 ========================================= */
 
-function addParticipants(members) {
+function addParticipants(members, genders = []) {
   members = members.map(clean);
+  genders = members.map((_, i) => normalizeGender(genders[i]));
 
   if (members.some(name => !name)) {
     return 'Please enter all participant names.';
@@ -201,7 +213,7 @@ function addParticipants(members) {
     return `"${duplicate}" is already in the participant list.`;
   }
 
-  units.push({ id: makeId(), members });
+  units.push({ id: makeId(), members, genders });
   return '';
 }
 
@@ -209,8 +221,12 @@ el.kind.addEventListener('change', () => {
   const isDuo = el.kind.value === 'duo';
   el.mateWrap.hidden = !isDuo;
   el.mate.required = isDuo;
+  if (el.mateGenderWrap) el.mateGenderWrap.hidden = !isDuo;
 
-  if (!isDuo) el.mate.value = '';
+  if (!isDuo) {
+    el.mate.value = '';
+    if (el.mateGender) el.mateGender.value = '';
+  }
 });
 
 el.form.addEventListener('submit', event => {
@@ -220,7 +236,11 @@ el.form.addEventListener('submit', event => {
     ? [el.name.value, el.mate.value]
     : [el.name.value];
 
-  const error = addParticipants(members);
+  const genders = el.kind.value === 'duo'
+    ? [el.gender.value, el.mateGender.value]
+    : [el.gender.value];
+
+  const error = addParticipants(members, genders);
 
   if (error) {
     msg(el.importMsg, error, 'error');
@@ -230,6 +250,7 @@ el.form.addEventListener('submit', event => {
   el.form.reset();
   el.mateWrap.hidden = true;
   el.mate.required = false;
+  if (el.mateGenderWrap) el.mateGenderWrap.hidden = true;
 
   hide(el.importMsg);
   clearResults();
@@ -275,6 +296,7 @@ function editParticipant(index) {
   }
 
   unit.members = updated;
+  unit.genders = updated.map((_, i) => normalizeGender(unit.genders?.[i]));
   clearResults();
   render();
 }
@@ -309,8 +331,8 @@ el.list.addEventListener('click', event => {
     if (!duo || duo.members.length !== 2) return;
 
     units.splice(index, 1,
-      { id: makeId(), members: [duo.members[0]] },
-      { id: makeId(), members: [duo.members[1]] }
+      { id: makeId(), members: [duo.members[0]], genders: [duo.genders?.[0] || ''] },
+      { id: makeId(), members: [duo.members[1]], genders: [duo.genders?.[1] || ''] }
     );
 
     clearResults();
@@ -351,7 +373,8 @@ $('pairSelected').addEventListener('click', () => {
   const indexes = chosen.map(unit => units.indexOf(unit)).sort((a, b) => a - b);
   const duo = {
     id: makeId(),
-    members: [chosen[0].members[0], chosen[1].members[0]]
+    members: [chosen[0].members[0], chosen[1].members[0]],
+    genders: [chosen[0].genders?.[0] || '', chosen[1].genders?.[0] || '']
   };
 
   units.splice(indexes[1], 1);
@@ -375,6 +398,8 @@ $('clearParticipantSearch').addEventListener('click', () => {
   $('participantSearch').value = '';
   searchQuery = '';
   render();
+});
+
 });
 
 /* =========================================
@@ -443,37 +468,26 @@ function headerKey(value) {
 
 function findHeaderRow(matrix) {
   for (let i = 0; i < Math.min(matrix.length, 30); i++) {
-    const headers = matrix[i].map(headerKey);
+    const headers = matrix[i].map(clean);
+    const normalized = headers.map(headerKey);
 
     const nameColumns = [];
     const mateColumns = [];
+    const genderColumns = [];
     let typeIndex = -1;
 
-    headers.forEach((header, index) => {
-      // Both XJTLU and non-XJTLU participant name columns
-      if (
-        header === 'fullname' ||
-        (header.includes('fullname') &&
-         !header.includes('teammate'))
-      ) {
-        nameColumns.push(index);
+    normalized.forEach((header, index) => {
+      if (header === 'fullname') nameColumns.push(index);
+
+      if (header === 'teammatesfullname') mateColumns.push(index);
+      if (header.includes('gender') || String(headers[index] || '').includes('性别')) {
+        genderColumns.push(index);
       }
 
-      // Both teammate name columns
       if (
-        header.includes('teammate') &&
-        header.includes('fullname')
-      ) {
-        mateColumns.push(index);
-      }
-
-      // Microdot's actual "signing up as solo or duo" heading
-      if (
-        (header.includes('signingup') &&
-         header.includes('solo') &&
-         header.includes('duo')) ||
-        header === 'registrationtype' ||
-        header === 'registration'
+        header.includes('aresigningu') ||
+        header.includes('soloordu') ||
+        header.includes('registrationtype')
       ) {
         typeIndex = index;
       }
@@ -484,20 +498,13 @@ function findHeaderRow(matrix) {
         rowIndex: i,
         nameColumns,
         mateColumns,
+        genderColumns,
         typeIndex
       };
     }
   }
 
   return null;
-}
-
-function firstNonEmpty(row, indexes) {
-  for (const index of indexes) {
-    const value = clean(row[index]);
-    if (value) return value;
-  }
-  return '';
 }
 
 function isDuoValue(value) {
@@ -508,6 +515,23 @@ function isDuoValue(value) {
     v.includes('双人') ||
     v.includes('pair')
   );
+}
+
+function firstNonEmpty(row, indexes) {
+  for (const index of indexes) {
+    const value = clean(row[index]);
+    if (value) return value;
+  }
+
+  return '';
+}
+
+function firstGender(row, indexes) {
+  for (const index of indexes) {
+    const gender = normalizeGender(row[index]);
+    if (gender) return gender;
+  }
+  return '';
 }
 
 function readFile(file) {
@@ -548,7 +572,7 @@ function readFile(file) {
 
       if (!header) {
         throw new Error(
-          'Could not identify the participant name and registration columns.'
+          'Could not identify the Microdot Forms participant columns.'
         );
       }
 
@@ -556,64 +580,62 @@ function readFile(file) {
         rowIndex,
         nameColumns,
         mateColumns,
+        genderColumns,
         typeIndex
       } = header;
 
       const imported = [];
-      const seenPeople = new Set();
+      const seenPeople = new Map();
       const seenPairs = new Set();
-
-      let skipped = 0;
 
       for (let i = rowIndex + 1; i < matrix.length; i++) {
         const row = matrix[i];
 
-        // Find the participant in either Full Name column.
+        // The participant can be in either Full Name column.
         const name = firstNonEmpty(row, nameColumns);
 
-        // Find the teammate in either teammate-name column.
-        const mate = firstNonEmpty(row, mateColumns);
+        if (!name) continue;
 
         const registration = clean(row[typeIndex]);
         const isDuo = isDuoValue(registration);
 
-        if (!name) {
-          if (mate) {
-            throw new Error(
-              `A teammate name was found without a participant name on spreadsheet row ${i + 1}.`
-            );
-          }
-          skipped++;
-          continue;
-        }
+        // The teammate can also be in either teammate-name column.
+        const mate = firstNonEmpty(row, mateColumns);
 
         if (isDuo && !mate) {
           throw new Error(
-            `Duo registration for "${name}" has no teammate name. Check spreadsheet row ${i + 1}.`
+            `Duo registration for "${name}" has no teammate name.`
           );
         }
 
         const members = isDuo ? [name, mate] : [name];
 
-        if (
-          members.length === 2 &&
-          key(name) === key(mate)
-        ) {
+        // In the uploaded form, the first two gender columns belong to
+        // the main registrant; subsequent gender columns belong to the duo partner.
+        const mainGenderColumns = genderColumns.slice(0, 2);
+        const partnerGenderColumns = genderColumns.slice(2);
+        const genders = isDuo
+          ? [firstGender(row, mainGenderColumns), firstGender(row, partnerGenderColumns)]
+          : [firstGender(row, mainGenderColumns)];
+
+        if (members.length === 2 && key(name) === key(mate)) {
           throw new Error(
             `"${name}" cannot be paired with themselves.`
           );
         }
 
+        // Treat A + B and B + A as the same duo.
         const signature = members
           .map(key)
           .sort()
           .join('::');
 
-        // Ignore a repeated duo registration, including reversed pairs.
         if (seenPairs.has(signature)) continue;
 
         for (const member of members) {
-          if (seenPeople.has(key(member))) {
+          const normalized = key(member);
+
+          if (seenPeople.has(normalized)) {
             throw new Error(
               `"${member}" appears in more than one registration. Please check for duplicates.`
             );
@@ -621,21 +643,23 @@ function readFile(file) {
         }
 
         seenPairs.add(signature);
-        members.forEach(member => seenPeople.add(key(member)));
+
+        members.forEach(member => {
+          seenPeople.set(key(member), signature);
+        });
 
         imported.push({
           id: makeId(),
-          members
+          members,
+          genders
         });
       }
 
       if (!imported.length) {
-        throw new Error(
-          'No participant names were found in the spreadsheet.'
-        );
+        throw new Error('No participant names were found in the spreadsheet.');
       }
 
-      // Check for duplicates against the existing website list.
+      // Check for names already in the website.
       const existing = new Set(
         units.flatMap(unit => unit.members.map(key))
       );
@@ -672,17 +696,11 @@ function readFile(file) {
 
       msg(
         el.importMsg,
-        `Imported ${people} participants from ${imported.length} registrations: ${solos} solo and ${duos} duos.`,
+        `Imported ${people} participants successfully: ${solos} solo registrations and ${duos} duos.`,
         'success'
       );
 
-      if (skipped > 0) {
-        console.warn(`Skipped ${skipped} empty spreadsheet rows.`);
-      }
-
     } catch (error) {
-      console.error('Excel import error:', error);
-
       msg(
         el.importMsg,
         error.message || 'Could not import this file.',
@@ -709,8 +727,8 @@ $('template').addEventListener('click', () => {
   }
 
   const worksheet = XLSX.utils.json_to_sheet([
-    { 'Full Name': 'Alex', Registration: 'Duo', Teammate: 'Jamie' },
-    { 'Full Name': 'Taylor', Registration: 'Solo', Teammate: '' }
+    { 'Full Name': 'Alex', Gender: 'Male', Registration: 'Duo', Teammate: 'Jamie', 'Teammate Gender': 'Female' },
+    { 'Full Name': 'Taylor', Gender: 'Female', Registration: 'Solo', Teammate: '', 'Teammate Gender': '' }
   ]);
 
   const workbook = XLSX.utils.book_new();
@@ -754,48 +772,68 @@ function shuffle(array) {
 }
 
 function sizesOf(result) {
-  return result.map(team => {
-    const units = Array.isArray(team) ? team : team.units;
-
-    return units.reduce(
-      (sum, unit) => sum + unit.members.length,
-      0
-    );
-  });
+  return result.map(team =>
+    team.reduce((sum, unit) => sum + unit.members.length, 0)
+  );
 }
 
-function allocationScore(result) {
+function allocationScore(result, source) {
   const sizes = sizesOf(result);
-  const average = sizes.reduce((a, b) => a + b, 0) / sizes.length;
+  const averageSize = sizes.reduce((a, b) => a + b, 0) / sizes.length;
+  const sizeSpread = Math.max(...sizes) - Math.min(...sizes);
+  const sizeVariance = sizes.reduce((sum, size) => sum + (size - averageSize) ** 2, 0);
 
-  return [
-    Math.max(...sizes) - Math.min(...sizes),
-    sizes.reduce((sum, size) => sum + (size - average) ** 2, 0)
-  ];
+  // Gender balance: compare each team's known-gender ratio with the overall ratio.
+  const allGenders = source.flatMap(unit => unit.genders || []);
+  const totalMale = allGenders.filter(g => normalizeGender(g) === 'Male').length;
+  const totalFemale = allGenders.filter(g => normalizeGender(g) === 'Female').length;
+  const knownTotal = totalMale + totalFemale;
+  const targetMaleRatio = knownTotal ? totalMale / knownTotal : 0;
+
+  let genderPenalty = 0;
+  if (knownTotal) {
+    for (const team of result) {
+      const genders = team.flatMap(unit => unit.genders || []).map(normalizeGender);
+      const male = genders.filter(g => g === 'Male').length;
+      const female = genders.filter(g => g === 'Female').length;
+      const known = male + female;
+      if (known) genderPenalty += (male - known * targetMaleRatio) ** 2;
+    }
+  }
+
+  // Registration balance: balance counts of solo and duo sign-ups across teams.
+  const soloCounts = result.map(team => team.filter(unit => unit.members.length === 1).length);
+  const duoCounts = result.map(team => team.filter(unit => unit.members.length === 2).length);
+  const soloMean = soloCounts.reduce((a, b) => a + b, 0) / soloCounts.length;
+  const duoMean = duoCounts.reduce((a, b) => a + b, 0) / duoCounts.length;
+  const registrationPenalty =
+    soloCounts.reduce((sum, n) => sum + (n - soloMean) ** 2, 0) +
+    duoCounts.reduce((sum, n) => sum + (n - duoMean) ** 2, 0);
+
+  // Priority: equal team sizes, then gender distribution, then solo/duo mix.
+  return [sizeSpread, sizeVariance, genderPenalty, registrationPenalty];
 }
 
 function isBetter(a, b) {
-  return a[0] < b[0] || (a[0] === b[0] && a[1] < b[1]);
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] < b[i] - 1e-9) return true;
+    if (a[i] > b[i] + 1e-9) return false;
+  }
+  return false;
 }
 
 function allocate(source, teamCount, maxSize) {
-  if (!source.length || teamCount < 1) return null;
-
   let best = null;
-  let bestScore = [Infinity, Infinity];
+  let bestScore = [Infinity, Infinity, Infinity, Infinity];
 
-  const trials = 3000;
+  const trials = Math.min(1500, Math.max(300, source.length * 25));
 
   for (let attempt = 0; attempt < trials; attempt++) {
     const order = shuffle(source).sort(
       (a, b) => b.members.length - a.members.length
     );
 
-    const result = Array.from(
-      { length: teamCount },
-      () => []
-    );
-
+    const result = Array.from({ length: teamCount }, () => []);
     const sizes = Array(teamCount).fill(0);
     let valid = true;
 
@@ -803,8 +841,7 @@ function allocate(source, teamCount, maxSize) {
       const possible = sizes
         .map((size, index) => ({ size, index }))
         .filter(item =>
-          maxSize === null ||
-          item.size + unit.members.length <= maxSize
+          maxSize === null || item.size + unit.members.length <= maxSize
         );
 
       if (!possible.length) {
@@ -812,17 +849,9 @@ function allocate(source, teamCount, maxSize) {
         break;
       }
 
-      // Prefer the smallest team, randomizing ties.
-      const smallest = Math.min(
-        ...possible.map(item => item.size)
-      );
-
-      const tied = possible.filter(
-        item => item.size === smallest
-      );
-
-      const chosen =
-        tied[Math.floor(Math.random() * tied.length)].index;
+      const smallest = Math.min(...possible.map(item => item.size));
+      const tied = possible.filter(item => item.size === smallest);
+      const chosen = tied[Math.floor(Math.random() * tied.length)].index;
 
       result[chosen].push(unit);
       sizes[chosen] += unit.members.length;
@@ -830,20 +859,19 @@ function allocate(source, teamCount, maxSize) {
 
     if (!valid) continue;
 
-    const score = allocationScore(result);
+    const currentScore = allocationScore(result, source);
 
-    if (isBetter(score, bestScore)) {
+    if (isBetter(currentScore, bestScore)) {
       best = result;
-      bestScore = score;
+      bestScore = currentScore;
 
-      if (score[0] <= 1 && score[1] < 0.5) {
-        break;
-      }
+      if (currentScore[0] === 0 && currentScore[1] < 0.5 && currentScore[2] < 0.001 && currentScore[3] < 0.5) break;
     }
   }
 
   return best;
 }
+
 
 function generate() {
   hide(el.generateMsg);
@@ -865,12 +893,14 @@ function generate() {
     const source = el.keep.checked
       ? units.map(unit => ({
           id: unit.id,
-          members: unit.members.slice()
+          members: unit.members.slice(),
+          genders: (unit.genders || []).map(normalizeGender)
         }))
       : units.flatMap(unit =>
-          unit.members.map(name => ({
+          unit.members.map((name, index) => ({
             id: makeId(),
-            members: [name]
+            members: [name],
+            genders: [normalizeGender(unit.genders?.[index])]
           }))
         );
 
@@ -1080,6 +1110,7 @@ $('export').addEventListener('click', () => {
         rows.push({
           Team: team.name,
           Name: name,
+          Gender: normalizeGender(unit.genders?.[unit.members.indexOf(name)]) || '',
           Registration: unit.members.length === 2 ? 'Duo' : 'Solo',
           'Duo Group': unit.members.length === 2
             ? unit.members.join(' + ')
@@ -1093,6 +1124,7 @@ $('export').addEventListener('click', () => {
   worksheet['!cols'] = [
     { wch: 15 },
     { wch: 30 },
+    { wch: 12 },
     { wch: 15 },
     { wch: 35 }
   ];
@@ -1113,8 +1145,8 @@ $('template').addEventListener('click', () => {
   }
 
   const worksheet = XLSX.utils.json_to_sheet([
-    { 'Full Name': 'Alex', Registration: 'Duo', Teammate: 'Jamie' },
-    { 'Full Name': 'Taylor', Registration: 'Solo', Teammate: '' }
+    { 'Full Name': 'Alex', Gender: 'Male', Registration: 'Duo', Teammate: 'Jamie', 'Teammate Gender': 'Female' },
+    { 'Full Name': 'Taylor', Gender: 'Female', Registration: 'Solo', Teammate: '', 'Teammate Gender': '' }
   ]);
 
   const workbook = XLSX.utils.book_new();
@@ -1139,7 +1171,8 @@ try {
       )
       .map(unit => ({
         id: unit.id || makeId(),
-        members: unit.members.map(clean)
+        members: unit.members.map(clean),
+        genders: unit.members.map((_, i) => normalizeGender(unit.genders?.[i]))
       }));
 
     fileName = saved.fileName || '';
