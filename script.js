@@ -469,8 +469,20 @@ function headerKey(value) {
 
 function findHeaderRow(matrix) {
   for (let i = 0; i < Math.min(matrix.length, 30); i++) {
-    const headers = matrix[i].map(clean);
-    const normalized = headers.map(headerKey);
+    const headers = matrix[i].map(value =>
+      String(value ?? '')
+        .replace(/\u00A0/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .toLowerCase()
+    );
+
+    const normalized = headers.map(header =>
+      header
+        .normalize('NFKD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9]/g, '')
+    );
 
     const nameColumns = [];
     const mateColumns = [];
@@ -478,6 +490,7 @@ function findHeaderRow(matrix) {
     let typeIndex = -1;
 
     normalized.forEach((header, index) => {
+      // Main participant names: Full Name // 姓名
       if (
         header.includes('fullname') &&
         !header.includes('teammate')
@@ -485,27 +498,33 @@ function findHeaderRow(matrix) {
         nameColumns.push(index);
       }
 
+      // Teammate names: Teammate's Full Name // 队友姓名
       if (header.includes('teammatesfullname')) {
         mateColumns.push(index);
       }
 
+      // All four gender columns
       if (
         header.includes('gender') ||
-        String(headers[index] || '').includes('性别')
+        headers[index].includes('性别')
       ) {
         genderColumns.push(index);
       }
 
+      // Registration type: solo or duo
       if (
         header.includes('signingup') ||
-        header.includes('soloorduo') ||
-        header.includes('registrationtype')
+        (header.includes('solo') && header.includes('duo')) ||
+        headers[index].includes('个人') && headers[index].includes('双人')
       ) {
         typeIndex = index;
       }
     });
 
-    if (nameColumns.length > 0 && typeIndex >= 0) {
+    if (
+      nameColumns.length >= 1 &&
+      typeIndex >= 0
+    ) {
       return {
         rowIndex: i,
         nameColumns,
