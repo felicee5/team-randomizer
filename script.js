@@ -400,8 +400,6 @@ $('clearParticipantSearch').addEventListener('click', () => {
   render();
 });
 
-});
-
 /* =========================================
    CLEAR ALL
 ========================================= */
@@ -479,7 +477,10 @@ function findHeaderRow(matrix) {
     normalized.forEach((header, index) => {
       if (header === 'fullname') nameColumns.push(index);
 
-      if (header === 'teammatesfullname') mateColumns.push(index);
+      if (
+        header === 'teammatesfullname' ||
+        header === 'teammate'
+      ) mateColumns.push(index);
       if (header.includes('gender') || String(headers[index] || '').includes('性别')) {
         genderColumns.push(index);
       }
@@ -487,7 +488,8 @@ function findHeaderRow(matrix) {
       if (
         header.includes('aresigningu') ||
         header.includes('soloordu') ||
-        header.includes('registrationtype')
+        header.includes('registrationtype') ||
+        header === 'registration'
       ) {
         typeIndex = index;
       }
