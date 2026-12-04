@@ -928,3 +928,39 @@ footer {
     width: 100%;
   }
 }
+
+/* TeamShuffle gender-entry form layout — append to the end of style.css */
+
+.form {
+  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+  align-items: end;
+}
+
+.form label {
+  min-width: 0;
+}
+
+.form label small {
+  display: inline;
+}
+
+.form [hidden] {
+  display: none !important;
+}
+
+.participant-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 12px 0;
+}
+
+.participant-tools input {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+.participant-tools button {
+  flex: 0 0 auto;
+}
